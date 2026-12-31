@@ -10,7 +10,7 @@
    "description": "One, two and three clicks of Camera Control do what you choose: the Action Button's action (for example a shortcut), the flashlight, the camera or Silent Mode. Also on the Lock Screen and with the display off.",
    "section": "Buttons",
    "file": "packages/io.github.elixss.cameraclick-1.0.json",
-   "sha256": "d7bda5b51d479d7e0f3385c2edef047716adf0d6add4d984f4ee2fa155d7618d",
+   "sha256": "c73cb78a7bc855c27b3ba5d0bd1b673ee9e2a286ae9b9d52c244c728e2e955df",
    "icon": "icons/io.github.elixss.cameraclick.png"
   }
  ],
