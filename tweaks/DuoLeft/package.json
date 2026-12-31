@@ -1,0 +1,19 @@
+{
+  "id": "io.github.elixss.duoleft",
+  "name": "DuoLeft",
+  "version": "1.0",
+  "author": "elixss",
+  "section": "iPhone Duo",
+  "only": "duo",
+  "description": "The closed iPhone Duo for your left hand: dock, clock, status icons, Dynamic Island and the controls of apps go to the left side. Double-tap a side edge to switch. Nothing changes while the phone is open.",
+  "prefs": [
+    { "key": "left", "title": "Controls on the left", "kind": "switch", "default": true },
+    { "key": "gesture", "title": "Double-tap an edge to switch sides", "kind": "switch", "default": true },
+    { "key": "apps", "title": "Inside apps", "kind": "switch", "default": true },
+    { "key": "cameraApps", "title": "Keep the camera corner free in apps", "kind": "switch", "default": true },
+    { "key": "camera", "title": "Start icons below the camera", "kind": "switch", "default": true },
+    { "key": "clusterX", "title": "Clock and status", "kind": "slider", "default": 0, "min": -12, "max": 12, "step": 1 },
+    { "key": "islandX", "title": "Dynamic Island", "kind": "slider", "default": 0, "min": -12, "max": 12, "step": 1 },
+    { "kind": "note", "title": "Made for iOS 27.2.1. Turn DuoMirror off and don't use the DuoLeft app at the same time." }
+  ]
+}
