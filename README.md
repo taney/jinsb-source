@@ -13,4 +13,6 @@ Add this address in jinsb's Sources tab, or in Samae's Tweak Sources:
 
 DuoLeft is also an [app of its own](https://github.com/elixss/DuoLeft), CameraClick [too](https://github.com/elixss/CameraClick). Use either the app or the tweak, not both at the same time. In the tweak a switch of sides by double-tap lasts until jinsb is opened again; the setting decides then.
 
-Both tweaks were made on iOS 27.2.1 (iPhone 17 Pro Max and iPhone Duo). DuoLeft is based on DuoMirror from [jinsb](https://github.com/34306/jinsb) by 34306.
+Both tweaks were tested on an iPhone Duo with iOS 27.2.1 and jinsb 2.3.0. CameraClick also needs an iPhone with Camera Control; its Action Button choice needs an Action Button, or an iPhone Duo on which it was turned on with the CameraClick app. DuoLeft is based on DuoMirror from [jinsb](https://github.com/34306/jinsb) by 34306.
+
+The source is published under the [GPL-3.0](LICENSE).
