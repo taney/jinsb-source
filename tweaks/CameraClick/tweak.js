@@ -121,6 +121,25 @@ function runShortcut(slot) {
     app.call("openURL:options:completionHandler:", url, {}, null);
   } catch (e) { log("shortcut: " + e); }
 }
+// ClipLog listens for com.34306.cliplog.toggle (notify_post). jinsb's post() is that call. The built-in tweak
+// registers CLPanel; the resident script registers JinsbClipLogPanel. The notification toggles, so an already
+// open panel is left alone.
+function clipLogShown() {
+  try {
+    const found = [].concat(views("CLPanel") || [], views("JinsbClipLogPanel") || []);
+    for (const p of found) {
+      const w = p.call("window");
+      if (w && !Number(w.call("isHidden"))) return true;
+    }
+  } catch (e) {}
+  return false;
+}
+function clipLog() {
+  if (!cls("CLPanel") && !cls("JinsbClipLogPanel")) return log("ClipLog is not running");
+  if (clipLogShown()) return;
+  try { post("com.34306.cliplog.toggle"); }
+  catch (e) { log("ClipLog: " + e); }
+}
 // Goes the way of a real click, so also on the Lock Screen. Two rules of iOS: the button must be released, and with the
 // display off one click only turns the display on - then a second one opens the camera.
 // simulateClickActivationLaunchForBundleIdentifier: takes a bundle id, so Halide or another camera app can be named.
@@ -142,6 +161,7 @@ function performAction(what, button, slot) {
   else if (what === "Flashlight") flashlight();
   else if (what === "Silent Mode") silentMode();
   else if (what === "Shortcut") runShortcut(slot);
+  else if (what === "ClipLog") clipLog();
   else {
     const bundle = bundleFor(what, slot);
     if (what === "Open app" && !bundle) return log("no bundle id for Open app");

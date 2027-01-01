@@ -11,13 +11,15 @@ Add this address in jinsb's Sources tab, or in Samae's Tweak Sources:
 | CameraClick (Halide) | one, two and three clicks of Camera Control, and a hold, each run an action you choose |
 | DuoLeft | the closed iPhone Duo for the left hand: dock, clock, status icons, Dynamic Island and the controls of apps on the left; two taps on a side edge switch sides |
 
-Defaults: one click does nothing, two clicks open Halide (`com.chromanoir.Zeit`), three clicks open Apple Camera (`com.apple.camera`), and a hold toggles the flashlight. Each of those four slots can be set to Nothing, Action Button, Flashlight, Silent Mode, Camera, Halide, Open app, or Shortcut.
+Defaults: one click opens ClipLog, two clicks open Halide (`com.chromanoir.Zeit`), three clicks open Apple Camera (`com.apple.camera`), and a hold toggles the flashlight. Each of those four slots can be set to Nothing, Action Button, Flashlight, Silent Mode, ClipLog, Camera, Halide, Open app, or Shortcut.
+
+ClipLog is jinsb's clipboard panel. CameraClick posts the Darwin notification `com.34306.cliplog.toggle`, which both the built-in ClipLog tweak and its resident script listen for. If neither `CLPanel` nor `JinsbClipLogPanel` is loaded, the tweak logs that ClipLog is not running. If the panel is already open, it stays open.
 
 Open app uses that slot's app list: Apple Camera, Halide, Blackmagic Camera (`com.blackmagic-design.DaVinciCamera`), Kino (`camera.lux.kino`), ProCamera (`com.cocologics.ProCamera`), Obscura (`com.benricemccarthy.obscura-3`), or Custom with that slot's bundle id text field. Those bundle ids were checked against Apple's App Store lookup. jinsb's settings format cannot list the apps installed on the phone, so there is no live app picker. Shortcut runs a named shortcut the same way RealActionButton does, using that slot's shortcut name.
 
 Hold timing defaults to Match Action Button. SpringBoard stores that timeout on the Action Button's `SBHIDButtonStateArbiter` as `longPressTimeout`, which `SBActionHardwareButton` copies from `SBActionButtonParameters.longPressTime` (and from `longPressTimeWhenSuppressed` in some suppression states). The tweak reads the live arbiter value, then the parameters or settings if needed. If none of those can be read, it logs and falls back to 1 second, the hold the original CameraClick already used when it showed the Action Button. The numeric SpringBoard default was not recovered from the iOS 26.1 decompile, so that fallback is not claimed to be Apple's default. Manual hold timing uses the slider.
 
-The hold fires when the time is reached, while the button is still down, and does not also count as a click. A single click still waits for a second click; if none comes, one click set to Nothing does nothing.
+The hold fires when the time is reached, while the button is still down, and does not also count as a click. When two or three clicks are set, a single click waits the **Wait for the next click** time before it fires. That wait defaults to 275 ms.
 
 Camera, Halide and Open app go through Camera Control's click-launch, which is the path that also works on the Lock Screen. That call takes a bundle id, but it is untested here whether iOS always honours a third-party id. If the chosen app is not in front shortly afterwards, the tweak opens it with SpringBoard's ordinary launch. On the Lock Screen that ordinary launch may ask you to unlock.
 

@@ -10,12 +10,13 @@ const Haptic = { call: sel => { assert(sel === "alloc"); return hapticInst; } };
 const NSURL = { call: (sel, s) => { assert(sel === "URLWithString:"); return { url: s }; } };
 const fixed = [], device = { duo: false };
 const prefs = {
-  one: "Nothing", two: "Halide", three: "Camera", hold: "Flashlight",
+  one: "ClipLog", two: "Halide", three: "Camera", hold: "Flashlight",
   oneApp: "Halide", twoApp: "Halide", threeApp: "Apple Camera", holdApp: "Halide",
   oneBundle: "", twoBundle: "", threeBundle: "", holdBundle: "",
   oneShortcut: "", twoShortcut: "", threeShortcut: "", holdShortcut: "",
-  holdTiming: "Match Action Button", holdFor: 1.0, wait: 350
+  holdTiming: "Match Action Button", holdFor: 1.0, wait: 275
 };
+let clipLogRunning = true, clipLogOpen = false;
 let shownFrom = 0, shownFor = 0, holdTimeout = 0.75, front = "";
 const arbiter = obj({ longPressTimeout: () => holdTimeout });
 const action = obj({
@@ -48,7 +49,9 @@ const app = obj({
   "openURL:options:completionHandler:": (u, o, c) => { assert(c === null); out += "S"; launched.push(u.url); }
 });
 const ctx = {
-  cls: n => n === "SBRingerAlertElement" ? Picture : n === "UIImpactFeedbackGenerator" ? Haptic : n === "NSURL" ? NSURL : n === "SBActionHardwareButtonDomain" ? null : (assert(n === "UIApplication"), { sharedApplication: () => app }),
+  cls: n => n === "SBRingerAlertElement" ? Picture : n === "UIImpactFeedbackGenerator" ? Haptic : n === "NSURL" ? NSURL : n === "SBActionHardwareButtonDomain" ? null : n === "CLPanel" ? (clipLogRunning ? { name: "CLPanel" } : null) : n === "JinsbClipLogPanel" ? null : (assert(n === "UIApplication"), { sharedApplication: () => app }),
+  views: name => name === "CLPanel" && clipLogOpen ? [obj({ window: () => obj({ isHidden: () => 0 }) })] : [],
+  post: name => { assert(name === "com.34306.cliplog.toggle"); out += "P"; clipLogOpen = true; },
   device, always: (...a) => fixed.push(a), pref: k => prefs[k], log: m => { out += "l"; if (m) launched.push("log:" + m); }, after: (s, fn) => timers.push({ at: now + s, fn }),
   hook: (c, s, fn) => { assert(c === "SBCaptureHardwareButton" && s === "_captureButtonGestureRecognizerAction:"); hookFn = fn; return true; },
   Number, Object, String, encodeURIComponent
@@ -61,7 +64,9 @@ const click = (n, hold = 0.08) => { for (let i = 0; i < n; i++) { send(1); step(
 const expect = (name, want) => { assert.strictEqual(out, want, name + " got " + JSON.stringify(out)); out = ""; console.log("ok   " + name); };
 const resetLaunch = () => { launched.length = 0; front = ""; };
 
-click(1); step(0.4); expect("one click default does nothing", "");
+click(1); expect("one click waits for the next click", ""); step(0.3); expect("one click default opens ClipLog", "P");
+click(1); step(0.3); expect("ClipLog already open stays open", "");
+clipLogOpen = false; clipLogRunning = false; click(1); step(0.3); expect("ClipLog not running: a line in the log", "l"); clipLogRunning = true;
 click(2); step(0.5); expect("two clicks open Halide", "H"); step(0.5); expect("Halide already in front, no fallback", "");
 click(3); step(1); expect("three clicks open Apple Camera", "C");
 click(1); step(0.2); click(1); step(0.5); expect("two clicks still wait after a first click", "H");
@@ -71,9 +76,9 @@ click(1); expect("one click waits", ""); step(0.4); expect("one click Action But
 click(2); step(0.5); expect("two clicks flashlight", "F"); click(3); step(1); expect("three clicks Silent Mode", "EM"); ringer.vars.ringerAlertElement = null; step(1); click(3); step(1); expect("three again", "eU"); click(3); step(1); expect("while the picture is there", "M"); ringer.vars.ringerAlertElement = null; ringer.vars.ringerMuted = false;
 click(1); step(0.4); click(1); step(0.4); expect("two actions within a second", "BB"); step(2); assert(!action.vars.buttonActiveAssertion);
 
-prefs.one = "Nothing"; prefs.two = "Halide"; prefs.three = "Camera"; prefs.hold = "Flashlight";
+prefs.one = "ClipLog"; prefs.two = "Halide"; prefs.three = "Camera"; prefs.hold = "Flashlight"; clipLogOpen = false;
 send(1); step(0.7); expect("hold not yet at Action Button time", ""); step(0.05); expect("hold matches Action Button timeout", "hF"); send(3); step(0.5); expect("hold release is not a click", "");
-send(1); step(0.2); send(3); step(0.5); expect("short press is a click, default one click nothing", "");
+send(1); step(0.2); send(3); step(0.3); expect("short press is a click, default one click ClipLog", "P"); clipLogOpen = false;
 prefs.holdTiming = "Manual"; prefs.holdFor = 1.5;
 send(1); step(1.4); expect("manual hold not yet", ""); step(0.1); expect("manual hold fires", "hF"); send(3); step(0.2);
 prefs.holdTiming = "Match Action Button";
@@ -82,7 +87,7 @@ hasAction = false; send(1); expect("fallback logs when Action Button time cannot
 prefs.two = prefs.three = "Nothing"; prefs.one = "Flashlight";
 click(1); step(0.5); expect("only one click assigned: fires after release", "F");
 prefs.one = "Camera"; click(1); step(0.5); expect("camera: on release", "C"); step(1); expect("only once", "");
-prefs.one = "Nothing"; prefs.three = "Camera"; lit = false; click(3); step(1); expect("three clicks with the display off", "wC"); click(3); step(1); expect("and with the display on", "C");
+prefs.one = "ClipLog"; prefs.three = "Camera"; lit = false; click(3); step(1); expect("three clicks with the display off", "wC"); click(3); step(1); expect("and with the display on", "C");
 cameraOpen = true; click(3); step(1); expect("an open camera app keeps the button", ""); cameraOpen = false;
 prefs.one = "Camera"; prefs.two = prefs.three = "Nothing";
 send(1); step(0.05); send(4); step(1); expect("cancelled press still counts as one click", "C");
@@ -97,6 +102,6 @@ halideOpens = true;
 
 prefs.one = "Action Button"; hasAction = false; click(1); step(1); expect("no Action Button: a line in the log", "l");
 assert.strictEqual(fixed.length, 0); hasAction = true; device.duo = true; vm.runInNewContext(source, { ...globals });
-prefs.one = "Action Button"; prefs.two = prefs.three = "Nothing"; prefs.holdTiming = "Match Action Button";
+prefs.one = "Action Button"; prefs.two = prefs.three = "Nothing"; prefs.holdTiming = "Match Action Button"; prefs.wait = 275;
 assert.deepStrictEqual(fixed, [["SBSystemActionPreviewAssertion", "isProminent", 0]]); click(1); step(0.5); expect("iPhone Duo: the action", "B"); assert(!action.vars.buttonActiveAssertion); console.log("ok   iPhone Duo: released at once, no prominent pill");
 console.log("all checks passed");
