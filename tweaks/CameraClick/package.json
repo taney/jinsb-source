@@ -1,7 +1,7 @@
 {
   "id": "io.github.taney.cameraclick",
   "name": "CameraClick (Halide)",
-  "version": "1.2",
+  "version": "1.3",
   "author": "taney",
   "section": "Buttons",
   "description": "One, two and three clicks of Camera Control, and a hold, each run an action you choose: Nothing, Action Button, Flashlight, Silent Mode, ClipLog, Apple Camera, Halide, Open app, or Shortcut.",
@@ -27,7 +27,7 @@
     { "key": "holdFor", "title": "Manual hold duration (s)", "kind": "slider", "default": 1.0, "min": 0.3, "max": 3.0, "step": 0.05 },
     { "key": "wait", "title": "Wait for the next click (ms)", "kind": "slider", "default": 275, "min": 200, "max": 600, "step": 25 },
     { "kind": "note", "title": "When two or three clicks are set, a single click waits the Wait for the next click time before it fires." },
-    { "kind": "note", "title": "ClipLog opens jinsb's clipboard panel. ClipLog must be running. If the panel is already open, it stays open." },
+    { "kind": "note", "title": "ClipLog toggles jinsb's clipboard panel: it opens when closed, and closes when open. ClipLog must be running." },
     { "kind": "note", "title": "Open app uses that slot's app list. Custom uses that slot's bundle id. Shortcut uses that slot's shortcut name, as RealActionButton does." },
     { "kind": "note", "title": "jinsb settings cannot list installed apps, so Open app offers verified camera apps plus a custom bundle id. Halide is com.chromanoir.Zeit." },
     { "kind": "note", "title": "Match Action Button reads SpringBoard's Action Button long-press timeout. Manual uses the slider. A hold fires when the time is reached, not on release, and does not also count as a click." },

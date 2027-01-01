@@ -50,8 +50,7 @@ const app = obj({
 });
 const ctx = {
   cls: n => n === "SBRingerAlertElement" ? Picture : n === "UIImpactFeedbackGenerator" ? Haptic : n === "NSURL" ? NSURL : n === "SBActionHardwareButtonDomain" ? null : n === "CLPanel" ? (clipLogRunning ? { name: "CLPanel" } : null) : n === "JinsbClipLogPanel" ? null : (assert(n === "UIApplication"), { sharedApplication: () => app }),
-  views: name => name === "CLPanel" && clipLogOpen ? [obj({ window: () => obj({ isHidden: () => 0 }) })] : [],
-  post: name => { assert(name === "com.34306.cliplog.toggle"); out += "P"; clipLogOpen = true; },
+  post: name => { assert(name === "com.34306.cliplog.toggle"); out += clipLogOpen ? "p" : "P"; clipLogOpen = !clipLogOpen; },
   device, always: (...a) => fixed.push(a), pref: k => prefs[k], log: m => { out += "l"; if (m) launched.push("log:" + m); }, after: (s, fn) => timers.push({ at: now + s, fn }),
   hook: (c, s, fn) => { assert(c === "SBCaptureHardwareButton" && s === "_captureButtonGestureRecognizerAction:"); hookFn = fn; return true; },
   Number, Object, String, encodeURIComponent
@@ -65,7 +64,8 @@ const expect = (name, want) => { assert.strictEqual(out, want, name + " got " + 
 const resetLaunch = () => { launched.length = 0; front = ""; };
 
 click(1); expect("one click waits for the next click", ""); step(0.3); expect("one click default opens ClipLog", "P");
-click(1); step(0.3); expect("ClipLog already open stays open", "");
+click(1); step(0.3); expect("one click while ClipLog is open closes it", "p");
+click(1); step(0.3); expect("one click after close opens ClipLog again", "P");
 clipLogOpen = false; clipLogRunning = false; click(1); step(0.3); expect("ClipLog not running: a line in the log", "l"); clipLogRunning = true;
 click(2); step(0.5); expect("two clicks open Halide", "H"); step(0.5); expect("Halide already in front, no fallback", "");
 click(3); step(1); expect("three clicks open Apple Camera", "C");
@@ -78,7 +78,7 @@ click(1); step(0.4); click(1); step(0.4); expect("two actions within a second", 
 
 prefs.one = "ClipLog"; prefs.two = "Halide"; prefs.three = "Camera"; prefs.hold = "Flashlight"; clipLogOpen = false;
 send(1); step(0.7); expect("hold not yet at Action Button time", ""); step(0.05); expect("hold matches Action Button timeout", "hF"); send(3); step(0.5); expect("hold release is not a click", "");
-send(1); step(0.2); send(3); step(0.3); expect("short press is a click, default one click ClipLog", "P"); clipLogOpen = false;
+send(1); step(0.2); send(3); step(0.3); expect("short press is a click, default one click ClipLog", "P"); click(1); step(0.3); expect("second click closes ClipLog", "p");
 prefs.holdTiming = "Manual"; prefs.holdFor = 1.5;
 send(1); step(1.4); expect("manual hold not yet", ""); step(0.1); expect("manual hold fires", "hF"); send(3); step(0.2);
 prefs.holdTiming = "Match Action Button";
