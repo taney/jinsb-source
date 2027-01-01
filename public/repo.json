@@ -15,14 +15,14 @@
   },
   {
    "id": "io.github.taney.dock5keeper",
-   "name": "Dock5 Keeper",
-   "version": "1.3",
+   "name": "Dock5 Restore",
+   "version": "1.4",
    "author": "taney",
-   "description": "Remembers the fifth icon of the iPhone Duo dock and puts it back when the dock can hold five icons again.",
+   "description": "Once, when jinsb injects it, puts the remembered fifth icon back in the iPhone Duo dock if Dock5 has made room.",
    "section": "Home Screen",
    "only": "duo",
-   "file": "packages/io.github.taney.dock5keeper-1.3.json",
-   "sha256": "17da5d6fd2e33c11f12a7a79ab3b454a2155ad7cc36efc7b31ed97135d957317"
+   "file": "packages/io.github.taney.dock5keeper-1.4.json",
+   "sha256": "425e415107d3ae30543d9b7f1fd3c36f73bf3dfcc0b2097f945d27826f07c0b5"
   },
   {
    "id": "io.github.elixss.duoleft",
