@@ -1,5 +1,5 @@
 {
-  "name": "elixss",
-  "description": "Tweaks for iPhone Duo and iPhones with Camera Control.",
+  "name": "taney",
+  "description": "Taney's fork of elixss' jinsb tweaks: CameraClick with Halide and a hold, and DuoLeft.",
   "icon": "icon.png"
 }
