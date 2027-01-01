@@ -122,21 +122,10 @@ function runShortcut(slot) {
   } catch (e) { log("shortcut: " + e); }
 }
 // ClipLog listens for com.34306.cliplog.toggle (notify_post). jinsb's post() is that call. The built-in tweak
-// registers CLPanel; the resident script registers JinsbClipLogPanel. The notification toggles, so an already
-// open panel is left alone.
-function clipLogShown() {
-  try {
-    const found = [].concat(views("CLPanel") || [], views("JinsbClipLogPanel") || []);
-    for (const p of found) {
-      const w = p.call("window");
-      if (w && !Number(w.call("isHidden"))) return true;
-    }
-  } catch (e) {}
-  return false;
-}
+// registers CLPanel; the resident script registers JinsbClipLogPanel. Both show() methods close the panel when it
+// is already open, so posting the notification toggles it.
 function clipLog() {
   if (!cls("CLPanel") && !cls("JinsbClipLogPanel")) return log("ClipLog is not running");
-  if (clipLogShown()) return;
   try { post("com.34306.cliplog.toggle"); }
   catch (e) { log("ClipLog: " + e); }
 }
