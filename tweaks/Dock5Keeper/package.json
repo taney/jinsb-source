@@ -1,17 +1,17 @@
 {
   "id": "io.github.taney.dock5keeper",
   "name": "Dock5 Keeper",
-  "version": "1.0",
+  "version": "1.1",
   "author": "taney",
   "section": "Home Screen",
   "only": "duo",
-  "description": "Remembers the fifth icon of the iPhone Duo dock and puts it back when the dock can hold five icons again.",
+  "description": "Remembers the fifth icon of the iPhone Duo dock. It does not move icons.",
   "prefs": [
     { "kind": "note", "title": "Needs Dock5, or another change that lets the dock hold five icons. Keeper does not make the dock longer itself." },
     { "key": "fifthBundle", "title": "Fifth icon bundle id", "kind": "text", "default": "" },
     { "key": "fifthId", "title": "Saved fifth icon", "kind": "text", "default": "" },
     { "key": "fifthSavedBundle", "title": "Saved fifth icon bundle id", "kind": "text", "default": "" },
-    { "kind": "note", "title": "While the dock has five icons, Keeper saves the fifth one. Leave Fifth icon bundle id empty to use that saved icon. A bundle id typed there is used instead." },
-    { "kind": "note", "title": "Keeper checks every 4 seconds. It moves the icon only when the dock can hold five and currently has four. It does not add a second copy." }
+    { "kind": "note", "title": "While the dock has five icons and the Home Screen is not being edited, Keeper saves the fifth one. It does not move or remove icons, so dragging into the dock stays with iOS." },
+    { "kind": "note", "title": "Keeper checks every 4 seconds and does nothing while icons are jiggling, a folder is open, or an icon drag is in progress." }
   ]
 }

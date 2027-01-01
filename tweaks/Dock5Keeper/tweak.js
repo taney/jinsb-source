@@ -1,16 +1,20 @@
-// Dock5 Keeper - put the fifth dock icon back after Dock5 has made room for it again.
-// Dock5 (jinsb) lets the iPhone Duo floating dock hold five icons. When Dock5 is not running, SpringBoard's four-slot
-// dock pushes the fifth icon onto the Home Screen. This tweak remembers that icon and, once the dock model can hold
-// five again and has only four, moves the remembered icon back into the last slot.
-// The dock is reached through SBIconController / SBHIconManager, not by searching the view tree on every tick.
+// Dock5 Keeper - remember the fifth dock icon. Dock5 lets the iPhone Duo floating dock hold five icons.
+// When Dock5 is not running, SpringBoard's four-slot dock pushes the fifth icon out. Keeper 1.1 only records that
+// icon. It does not move icons: the only move available here was removeIcon: followed by insertIcon:atIndex:, and
+// that pair can take an icon out of the dock and fail to put it back. It also ran from a timer during drags.
 const EVERY = 4;
-let running = true, stop = null, dockView = null, loggedMissing = "", lastSave = "";
+let running = true, stop = null, dockView = null, lastNote = "";
 
 const text = v => String(v || "").trim();
-function note(msg) { log("Dock5 Keeper: " + msg); }
+function note(msg) { if (msg === lastNote) return; lastNote = msg; log("Dock5 Keeper: " + msg); }
 function tryCall(obj, sel, ...args) {
   if (!obj) return null;
   try { return obj.call(sel, ...args); } catch (e) { return null; }
+}
+function flag(obj, sel) {
+  const v = tryCall(obj, sel);
+  if (v === null || v === undefined) return null;
+  return !!Number(v) || v === true;
 }
 function iconKey(icon) {
   return text(tryCall(icon, "nodeIdentifier")) || text(tryCall(icon, "applicationBundleID")) || text(tryCall(icon, "leafIdentifier")) || text(tryCall(icon, "uniqueIdentifier"));
@@ -34,10 +38,20 @@ function controller() {
   const C = cls("SBIconController");
   return C && tryCall(C, "sharedInstance");
 }
-function iconModel() {
+function manager() {
   const c = controller();
-  const mgr = c && tryCall(c, "iconManager");
-  return (mgr && tryCall(mgr, "iconModel")) || (c && tryCall(c, "model"));
+  return c && tryCall(c, "iconManager");
+}
+// If editing or drag state cannot be read, treat the Home Screen as busy and do not save.
+function busy() {
+  const c = controller(), mgr = manager();
+  const editing = flag(mgr, "isEditing");
+  const editing2 = flag(c, "isEditing");
+  const dragging = flag(mgr, "isIconDragging");
+  const folder = flag(mgr, "hasOpenFolder");
+  if (editing === null && editing2 === null) return true;
+  if (dragging === null || folder === null) return true;
+  return !!(editing || editing2 || dragging || folder);
 }
 function dockList() {
   if (dockView) {
@@ -45,10 +59,9 @@ function dockList() {
     if (win) return dockView;
     dockView = null;
   }
-  const c = controller(), mgr = c && tryCall(c, "iconManager");
+  const mgr = manager(), c = controller();
   dockView = (mgr && (tryCall(mgr, "floatingDockListView") || tryCall(mgr, "dockListView"))) || (c && tryCall(c, "dockListView"));
   if (dockView) return dockView;
-  // Last resort, and only when the icon manager has no dock view: one search, then the view is kept.
   try {
     const found = views("SBFloatingDockIconListView") || [];
     for (const list of found) {
@@ -59,70 +72,12 @@ function dockList() {
 }
 function dockModel() {
   const list = dockList();
-  if (list) return tryCall(list, "model");
-  const c = controller();
-  const dock = c && tryCall(c, "floatingDockController");
-  const vc = dock && (tryCall(dock, "floatingDockViewController") || tryCall(dock, "dockViewController"));
-  return (vc && tryCall(vc, "dockListModel")) || (tryCall(iconModel(), "rootFolder") && tryCall(tryCall(iconModel(), "rootFolder"), "dock"));
+  return list && tryCall(list, "model");
 }
-function wantedId() {
-  return text(pref("fifthBundle")) || text(pref("fifthId"));
-}
-function findIcon(id) {
-  const model = iconModel();
-  if (!model || !id) return null;
-  return tryCall(model, "leafIconForIdentifier:", id) || tryCall(model, "expectedIconForDisplayIdentifier:", id) || iconInFolder(tryCall(model, "rootFolder"), id);
-}
-function iconInFolder(folder, id) {
-  if (!folder) return null;
-  const direct = tryCall(folder, "iconWithIdentifier:", id);
-  if (direct) return direct;
-  const lists = tryCall(folder, "lists");
-  const arr = Array.isArray(lists) ? lists : [];
-  for (const list of arr) {
-    for (const icon of iconsOf(list)) {
-      if (iconKey(icon) === id || iconBundle(icon) === id) return icon;
-      const inner = tryCall(icon, "folder");
-      const found = inner && iconInFolder(inner, id);
-      if (found) return found;
-    }
-  }
-  return null;
-}
-function listContaining(icon) {
-  const root = tryCall(iconModel(), "rootFolder");
-  if (!root) return null;
-  const one = tryCall(root, "listContainingIcon:", icon);
-  if (one) return one;
-  const many = tryCall(root, "listsContainingIcon:", icon);
-  if (Array.isArray(many) && many.length) return many[0];
-  if (many && many.call) {
-    const n = Number(many.call("count"));
-    if (n > 0) return many.call("anyObject") || many.call("objectAtIndex:", 0);
-  }
-  return listInFolder(root, icon);
-}
-function listInFolder(folder, icon) {
-  const lists = tryCall(folder, "lists");
-  const arr = Array.isArray(lists) ? lists : [];
-  for (const list of arr) {
-    if (Number(tryCall(list, "directlyContainsIcon:", icon))) return list;
-    for (const child of iconsOf(list)) {
-      const inner = tryCall(child, "folder");
-      const found = inner && listInFolder(inner, icon);
-      if (found) return found;
-    }
-  }
-  return null;
-}
-function saveLayout() {
-  const model = iconModel();
-  tryCall(model, "markIconStateDirty");
-  tryCall(model, "saveIconStateIfNeeded");
-  tryCall(model, "layout");
-  const list = dockList();
-  tryCall(list, "setIconsNeedLayout");
-  tryCall(list, "layoutIconsNow");
+function dockHas(dock, id) {
+  if (!id) return false;
+  for (const icon of iconsOf(dock)) if (iconKey(icon) === id || iconBundle(icon) === id) return true;
+  return false;
 }
 function remember(icon) {
   const id = iconKey(icon), bundle = iconBundle(icon);
@@ -132,51 +87,31 @@ function remember(icon) {
     note("saved fifth dock icon " + id);
   }
   if (bundle && bundle !== text(pref("fifthSavedBundle"))) setPref("fifthSavedBundle", bundle);
-  lastSave = id;
 }
-function restore() {
+function tick() {
+  if (!running || busy()) return;
   const dock = dockModel();
   if (!dock) return;
   const icons = iconsOf(dock);
   const count = Number(tryCall(dock, "numberOfIcons"));
   const n = count || icons.length;
   const max = Number(tryCall(dock, "maxNumberOfIcons"));
-  if (n >= 5) { remember(icons[4] || tryCall(dock, "iconAtIndex:", 4)); return; }
-  if (!(max >= 5) || n !== 4) return;
-  if (Number(tryCall(dock, "isFull"))) return;
-  const id = wantedId();
-  if (!id) return;
-  const icon = findIcon(id);
-  if (!icon) {
-    if (loggedMissing !== id) { loggedMissing = id; note("fifth icon " + id + " was not found"); }
-    return;
+  if (n >= 5 && icons[4]) { remember(icons[4]); return; }
+  if (max >= 5 && n === 4) {
+    const id = text(pref("fifthBundle")) || text(pref("fifthId"));
+    if (id && !dockHas(dock, id)) note("fifth icon " + id + " is not in the dock; Keeper 1.1 does not move icons");
   }
-  loggedMissing = "";
-  if (Number(tryCall(dock, "directlyContainsIcon:", icon))) return;
-  const from = listContaining(icon);
-  if (!from) { note("fifth icon " + id + " is not on the Home Screen"); return; }
-  if (from === dock) return;
-  try {
-    from.call("removeIcon:", icon);
-    dock.call("insertIcon:atIndex:", icon, 4);
-  } catch (e) {
-    note("could not move " + id + ": " + e);
-    try { if (!Number(tryCall(from, "directlyContainsIcon:", icon))) from.call("addIcon:", icon); } catch (e2) {}
-    return;
-  }
-  saveLayout();
-  note("moved " + id + " into the dock");
 }
 function start() {
   if (stop) stop();
-  stop = every(EVERY, restore);
-  restore();
+  stop = every(EVERY, tick);
+  tick();
 }
 onSwitch(on => {
   running = !!on;
   if (running) start();
   else if (stop) { stop(); stop = null; }
 });
-onPrefs(() => { if (running) restore(); });
+onPrefs(() => { if (running) tick(); });
 if (!cls("SBIconController")) note("SBIconController is missing");
 else start();
