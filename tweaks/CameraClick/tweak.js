@@ -1,7 +1,6 @@
 // CameraClick - one, two and three clicks of Camera Control, and a hold.
 // The hook sits on the action of the button's own gesture recognizer, so a click is seen on the Lock Screen and with
-// the display off too. iOS handles every press first, except while a camera app is in front and a two- or three-click
-// slot can switch or close that camera: then the press is held back so the first click is not a shutter.
+// the display off too. iOS handles every press first; an open camera app keeps its button.
 const app = cls("UIApplication").sharedApplication();
 const SLOTS = ["one", "two", "three"];
 const APPLE = "com.apple.camera", HALIDE = "com.chromanoir.Zeit";
@@ -9,18 +8,12 @@ const APPLE = "com.apple.camera", HALIDE = "com.chromanoir.Zeit";
 // CameraClick already used when it showed the Action Button; SpringBoard's own default longPressTime was not recovered
 // from the iOS 26.1 decompile (SBActionButtonParameters copies an unnamed constant).
 const HOLD_FALLBACK = 1;
-// A click is shorter than this. A longer press while a camera app is in front is handed back, so click-and-hold can
-// still start a video. This is not the Action Button hold.
-const PASS_HOLD = 0.22;
 const APPS = {
   "Apple Camera": APPLE, Halide: HALIDE, "Blackmagic Camera": "com.blackmagic-design.DaVinciCamera",
   Kino: "camera.lux.kino", ProCamera: "com.cocologics.ProCamera", Obscura: "com.benricemccarthy.obscura-3"
 };
-const BUILTIN = [APPLE, HALIDE, APPS["Blackmagic Camera"], APPS.Kino, APPS.ProCamera, APPS.Obscura];
 let clicks = 0, turn = 0, held = false, waiting = null, shown = 0, holdSeq = 0, heldLong = false, loggedHold = false, ours = false;
-let passing = false, intercept = false, passHold = false, passSeq = 0, cameFrom = "", cameLocked = false, pending = [];
 const ivar = (obj, key) => obj.call("valueForKey:", key);
-const on = key => { const v = pref(key); return v === true || Number(v) === 1; };
 const last = () => pref("three") !== "Nothing" ? 3 : pref("two") !== "Nothing" ? 2 : 1;     // the longest click that means something
 const keyOf = obj => { try { return obj ? ivar(obj, "_buttonArbiter") || ivar(obj, "buttonArbiter") : null; } catch (e) { try { return ivar(obj, "buttonArbiter"); } catch (e2) { return null; } } };
 function readHold(obj, sel) { try { const t = Number(obj.call(sel)); return t > 0 && t <= 10 ? t : 0; } catch (e) { return 0; } }
@@ -110,28 +103,6 @@ function bundleFor(what, slot) {
   }
   return APPS[choice] || null;
 }
-function markedCamera(bundle) {
-  if (!bundle) return false;
-  for (const slot of ["one", "two", "three", "hold"]) {
-    if (pref(slot) !== "Open app" || pref(slot + "App") !== "Custom" || !on(slot + "Camera")) continue;
-    const id = String(pref(slot + "Bundle") || "").trim();
-    if (id && (bundle === id || bundle.indexOf(id + ".") === 0)) return true;
-  }
-  return false;
-}
-// A camera app is one of the built-in camera bundle ids, a Lock Screen capture extension of one of those ids, or a
-// custom bundle id whose slot has Treat as camera app turned on. Other Open app targets are ordinary apps.
-function isCameraApp(bundle) {
-  if (!bundle) return false;
-  for (const id of BUILTIN) if (bundle === id || bundle.indexOf(id + ".") === 0) return true;
-  return markedCamera(bundle);
-}
-function sameApp(a, b) { return !!a && !!b && (a === b || a.indexOf(b + ".") === 0 || b.indexOf(a + ".") === 0); }
-function slotCamera(slot) {
-  const bundle = bundleFor(pref(slot), slot);
-  return bundle && isCameraApp(bundle) ? bundle : null;
-}
-function canCameraCombo() { return !!(slotCamera("two") || slotCamera("three")); }
 function launchNormally(bundle) {
   try { app.call("launchApplicationWithIdentifier:suspended:", bundle, false); }
   catch (e) { log("could not open " + bundle + ": " + e); }
@@ -141,62 +112,6 @@ function frontBundle() {
     const front = app.call("_accessibilityFrontMostApplication");
     return front ? String(front.call("bundleIdentifier") || "") : "";
   } catch (e) { return ""; }
-}
-function uiLocked() {
-  try {
-    const mgr = cls("SBLockScreenManager"), shared = mgr && mgr.call("sharedInstance");
-    return !!(shared && Number(shared.call("isUILocked")));
-  } catch (e) { return false; }
-}
-function quitApp(bundle) {
-  if (!bundle) return false;
-  try {
-    const FBS = cls("FBSSystemService"), svc = FBS && FBS.call("sharedService");
-    if (svc) { svc.call("terminateApplication:forReason:andReport:withDescription:", bundle, 1, false, "CameraClick"); return true; }
-  } catch (e) { log("quit " + bundle + ": " + e); }
-  return false;
-}
-function goHome() {
-  try { app.call("_simulateHomeButtonPress"); }
-  catch (e) {
-    try { app.call("_simulateHomeButtonPressWithCompletion:", null); }
-    catch (e2) { log("Home Screen: " + e2); }
-  }
-}
-function stamp() {
-  try {
-    const info = cls("NSProcessInfo"), proc = info && info.call("processInfo");
-    if (proc) return Math.round(Number(proc.call("systemUptime")) * 24e6);
-  } catch (e) {}
-  return Date.now();
-}
-// orig() cannot be called after the hook returns, so a held-back click is replayed by asking the button to handle a
-// fresh down and up. Whether that path is the one that delivers the shutter is not tested on a phone.
-function replayClick(button) {
-  const down = stamp();
-  passing = true;
-  try {
-    button.call("_handleButtonDownAtTimestamp:isAccessibilityEvent:", down, true);
-    button.call("_handleButtonUpAtTimestamp:forDownTimestamp:isAccessibilityEvent:", stamp(), down, true);
-  } catch (e) { log("could not replay Camera Control click: " + e); }
-  passing = false;
-}
-function replayPending(button) {
-  const n = pending.length; pending = [];
-  for (let i = 0; i < n; i++) replayClick(button);
-}
-function rememberOrigin() {
-  const front = frontBundle();
-  if (isCameraApp(front)) return;
-  cameFrom = front;
-  cameLocked = uiLocked();
-}
-function leaveCamera(bundle) {
-  quitApp(bundle);                                         // closing ends the camera app; Quit applies to a switch
-  if (cameLocked || uiLocked()) { cameFrom = ""; cameLocked = false; return; }
-  if (cameFrom && !isCameraApp(cameFrom)) launchNormally(cameFrom);
-  else goHome();
-  cameFrom = "";
 }
 function runShortcut(slot) {
   const name = String(pref(slot + "Shortcut") || "").trim();
@@ -221,24 +136,14 @@ function clipLog() {
 // after, SpringBoard opens it the ordinary way. That ordinary launch may ask to unlock on the Lock Screen.
 function openCamera(button, bundle) {
   const open = () => {
-    const before = frontBundle();
     try { button.call("simulateClickActivationLaunchForBundleIdentifier:completion:", bundle, null); }
     catch (e) { log("Camera Control launch of " + bundle + ": " + e); launchNormally(bundle); return; }
-    if (bundle !== APPLE) after(0.4, () => {
-      const nowFront = frontBundle();
-      if (sameApp(nowFront, bundle)) return;
-      if (nowFront && nowFront !== before) return;          // another app came forward; do not steal it back
-      launchNormally(bundle);
-    });
+    if (bundle !== APPLE) after(0.4, () => { if (frontBundle() !== bundle) launchNormally(bundle); });
   };
   const scene = button.call("_captureButtonWindowScene"), light = scene && scene.call("backlightController");
   const dark = light && !Number(light.call("screenIsOn"));
   open();
   if (dark) after(0.5, open);
-}
-function switchCamera(button, from, to) {
-  if (on("quitCamera")) quitApp(from);
-  openCamera(button, to);
 }
 function performAction(what, button, slot) {
   if (what === "Action Button") actionButton();
@@ -249,70 +154,22 @@ function performAction(what, button, slot) {
   else {
     const bundle = bundleFor(what, slot);
     if (what === "Open app" && !bundle) return log("no bundle id for Open app");
-    if (!bundle) return;
-    const front = frontBundle();
-    // Switch and same-combo close apply only when the app in front is a camera app and this slot opens a camera app.
-    if (isCameraApp(front) && isCameraApp(bundle)) {
-      if (sameApp(front, bundle)) leaveCamera(front);
-      else switchCamera(button, front, bundle);
-      return;
-    }
-    if (isCameraApp(bundle)) rememberOrigin();
-    if (held) waiting = () => openCamera(button, bundle); else openCamera(button, bundle);
+    if (bundle) { if (held) waiting = () => openCamera(button, bundle); else openCamera(button, bundle); }
   }
 }
 function perform(count, button) { performAction(pref(SLOTS[count - 1]), button, SLOTS[count - 1]); }
-function settleCamera(count, button) {
-  const slot = SLOTS[count - 1], target = slotCamera(slot), front = frontBundle();
-  if (count >= 2 && target && isCameraApp(front)) {
-    pending = [];
-    if (sameApp(front, target)) leaveCamera(front);
-    else switchCamera(button, front, target);
-    intercept = false;
-    return;
-  }
-  // One click, or a combo that is not a camera switch or close: give the clicks back to the camera app.
-  replayPending(button);
-  intercept = false;
-}
 function clicked(button) {
   const mine = ++turn, count = ++clicks;
-  const act = () => {
-    if (mine !== turn) return;
-    clicks = 0;
-    if (intercept) settleCamera(count, button);
-    else perform(count, button);
-  };
+  const act = () => { if (mine !== turn) return; clicks = 0; perform(count, button); };
   if (count >= last()) act(); else after(Number(pref("wait")) / 1000, act);
 }
 
 const ok = hook("SBCaptureHardwareButton", "_captureButtonGestureRecognizerAction:", (self, orig, recognizer) => {
   const state = Number(recognizer.call("state"));       // 1 pressed, 3 released, 4 cancelled
-  if (passing) return orig();
-  const front = frontBundle();
-  const watch = isCameraApp(front) && canCameraCombo() && last() >= 2;
+  orig();
   if (state === 1) {
     held = true;
     heldLong = false;
-    passHold = false;
-    if (watch) {
-      intercept = true;
-      turn++;
-      const mine = ++passSeq;
-      after(PASS_HOLD, () => {
-        if (mine !== passSeq || !held || passHold) return;
-        passHold = true;
-        clicks = 0;
-        turn++;
-        pending = [];
-        passing = true;
-        try { self.call("_handleButtonDownAtTimestamp:isAccessibilityEvent:", stamp(), true); }
-        catch (e) { log("could not pass Camera Control hold: " + e); }
-        passing = false;
-      });
-      return;                                          // hold the press back: a second click may still come
-    }
-    orig();
     // iOS counts a press down, except when an open camera app takes it
     ours = Number(ivar(self, "remainingClicksDownToActivateApp")) !== Number(ivar(self, "clickCountToActivateApp"));
     if (ours) {
@@ -329,31 +186,13 @@ const ok = hook("SBCaptureHardwareButton", "_captureButtonGestureRecognizerActio
     }
   } else if (state === 3 || state === 4) {
     held = false;
-    passSeq++;
     holdSeq++;
     const go = waiting; waiting = null;
-    if (passHold) {
-      passHold = false;
-      intercept = false;
-      passing = true;
-      try { self.call("_handleButtonUpAtTimestamp:forDownTimestamp:isAccessibilityEvent:", stamp(), stamp(), true); }
-      catch (e) { log("could not finish Camera Control hold: " + e); }
-      passing = false;
-      if (go) after(0.05, go);
-      return;
-    }
-    if (watch || intercept) {
-      if (state === 3) { pending.push(1); clicked(self); }
-      else { pending = []; clicks = 0; intercept = false; }
-      if (go) after(0.05, go);
-      return;
-    }
-    orig();
     if (!ours) { if (go) after(0.05, go); return; }
     ours = false;
     if (heldLong) { heldLong = false; if (go) after(0.05, go); return; }   // a hold is not a click
     clicked(self);
     if (go) after(0.05, go);
-  } else orig();
+  }
 });
 if (!ok) log("no Camera Control on this iPhone");
