@@ -113,6 +113,49 @@ function frontBundle() {
     return front ? String(front.call("bundleIdentifier") || "") : "";
   } catch (e) { return ""; }
 }
+const on = key => { const v = pref(key); return v === true || Number(v) === 1; };
+function isCameraApp(bundle) {
+  if (!bundle) return false;
+  for (const id of [APPLE, HALIDE, APPS["Blackmagic Camera"], APPS.Kino, APPS.ProCamera, APPS.Obscura]) {
+    if (bundle === id || bundle.indexOf(id + ".") === 0) return true;
+  }
+  for (const slot of ["one", "two", "three", "hold"]) {
+    if (pref(slot) !== "Open app" || pref(slot + "App") !== "Custom" || !on(slot + "Camera")) continue;
+    const id = String(pref(slot + "Bundle") || "").trim();
+    if (id && (bundle === id || bundle.indexOf(id + ".") === 0)) return true;
+  }
+  return false;
+}
+function uiLocked() {
+  try {
+    const mgr = cls("SBLockScreenManager"), shared = mgr && mgr.call("sharedInstance");
+    return !!(shared && Number(shared.call("isUILocked")));
+  } catch (e) { return false; }
+}
+function quitApp(bundle) {
+  try {
+    const FBS = cls("FBSSystemService"), svc = FBS && FBS.call("sharedService");
+    if (!svc) return log("FBSSystemService is missing");
+    svc.call("terminateApplication:forReason:andReport:withDescription:", bundle, 1, false, "CameraClick");
+    log("quit " + bundle + " after the lock button");
+  } catch (e) { log("quit " + bundle + ": " + e); }
+}
+// Side button only. iOS 16 lock flow: SBLockHardwareButton singlePress: -> SBLockHardwareButtonActions
+// performSinglePressAction -> SBSleepWakeHardwareButtonInteraction consumeSinglePressUp -> _performSleep ->
+// SBScreenSleepCoordinator sleepAndLockUIFromSource:lockOptions:completion:. Auto-lock does not go through the
+// button press. lockUIFromSource:withOptions: is shared by the button and auto-lock, and the source numbers were
+// not recovered for iOS 27.1, so that method is not used. A press while already locked is a wake, including a
+// camera opened from the Lock Screen, and is left alone.
+function quitCameraAfterLockPress(orig) {
+  const wasLocked = uiLocked(), front = frontBundle();
+  orig();
+  if (!on("quitCameraOnLock") || wasLocked || !isCameraApp(front)) return;
+  after(0.3, () => { if (uiLocked()) quitApp(front); });
+}
+let lockHooked = hook("SBLockHardwareButton", "singlePress:", (self, orig, sender) => quitCameraAfterLockPress(orig));
+if (!lockHooked) lockHooked = hook("SBLockHardwareButton", "singlePress", (self, orig) => quitCameraAfterLockPress(orig));
+if (!lockHooked) lockHooked = hook("SBLockHardwareButtonActions", "performSinglePressAction", (self, orig) => quitCameraAfterLockPress(orig));
+if (!lockHooked) log("no lock-button method to watch");
 function runShortcut(slot) {
   const name = String(pref(slot + "Shortcut") || "").trim();
   if (!name) return log("no shortcut name for " + slot);
