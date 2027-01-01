@@ -213,16 +213,23 @@ hook("SBDeviceApplicationSceneHandle", "_barPositionResolverForVerticallyCompact
     return resolvers[landscape] = resolvers[landscape] || cls("_UISceneBarPositionResolver").call("alloc").call("initWithPreferredBarPositionForPortrait:landscape:", LEFT, landscape);
   });
 });
-// Corner insets are {top left, bottom left, bottom right, top right}, a width and a height each. The cluster's corner has
-// nothing in the other orientations, the camera's has a corner in each. (No value is returned: what orig gave is passed on.)
-hook("_UISceneSafeAreaCornerInsetConcreteResolver", "initWithSafeAreaCornerInsetsForPortrait:landscapeLeft:portaitUpsideDown:landscapeRight:", (self, orig, p, l, u, r) => {
-  const change = safe("corners", () => p[6] > 20 && p[6] < 140 && !p[0] && !p[1] && !p[2] && !p[4] && apps() && closed());
-  if (change) {
-    const cluster = !l[4] && !r[0], cam = cluster ? [84, 82] : [p[6], p[7]], free = on("cameraApps") ? cam : [0, 0];
-    p = [p[6], p[7], p[2], p[3], p[4], p[5], free[0], free[1]];
-  }
-  orig(p, l, u, r);
-});
+// Which corners are taken: this moves an app's buttons below cluster and camera. SpringBoard has one maker for the cluster's
+// corner and one for the camera's, used for the cover display only. Corner insets are {top left, bottom left, bottom right,
+// top right}, a width and a height each, for portrait, landscape left, upside down and landscape right. (The general init
+// method behind both cannot be hooked from a script: the list of its argument types is too long for jinsb.)
+const corners = {};                   // the same object for the same numbers: SpringBoard compares it with the one the scene has
+function cornerResolver(cluster, w, h) {
+  const key = [cluster, w, h, on("cameraApps")].join(); if (corners[key]) return corners[key];
+  const cam = cluster ? [84, 82] : [w, h], free = on("cameraApps") ? cam : [0, 0], none = [0, 0, 0, 0, 0, 0, 0, 0];
+  const sideways = cluster ? [none, none, none] : [[0, 0, 0, 0, w, h, 0, 0], [0, 0, w, h, 0, 0, 0, 0], [w, h, 0, 0, 0, 0, 0, 0]];      // as SpringBoard has them
+  return corners[key] = cls("_UISceneSafeAreaCornerInsetConcreteResolver").call("alloc").call("initWithSafeAreaCornerInsetsForPortrait:landscapeLeft:portaitUpsideDown:landscapeRight:", [w, h, 0, 0, 0, 0, ...free], ...sideways);
+}
+for (const [maker, cluster] of [["initForSpringBoardWithCoverDisplayStatusBarCornerOfSize:", true], ["initForSpringBoardWithCoverDisplayCutoutCornerOfSize:", false]])
+  hook("_UISceneSafeAreaCornerInsetConcreteResolver", maker, (self, orig, size) => {
+    const own = safe("corners", () => size[0] > 20 && size[0] < 140 && apps() && closed() ? cornerResolver(cluster, size[0], size[1]) : null);
+    if (own) return own;
+    orig();
+  });
 // the cluster's column
 hook("_UISceneSafeAreaEdgeInsetConcreteResolver", "initWithRotatingSafeAreaEdgeInsetsForPortrait:landscapeLeft:", (self, orig, p, l) => {
   if (safe("edges", () => p[3] > 60 && p[3] < 120 && !p[1] && !p[0] && !p[2] && apps() && closed())) p = [p[0], p[3], p[2], 0];

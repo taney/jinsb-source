@@ -39,6 +39,7 @@ const make = { NSUndoManager: () => { const u = O("NSUndoManager", { "setGroupsB
   UIWindow: () => O("UIWindow", { "initWithWindowScene:": s => { assert.strictEqual(s, cover.scene); const w = O("UIWindow", { "setWindowLevel:": l => { w.level = l; if (l === 1099) strip = w; else dotW = w; }, "setBackgroundColor:": null, "setUserInteractionEnabled:": e => assert.strictEqual(e, false), layer: () => O("CALayer", { "setCornerRadius:": r => { w.radius = r; } }),
     "addGestureRecognizer:": g => { w.tap = g; }, "setFrame:": f => { w.frame = f; }, isHidden: () => w.hidden, "setHidden:": h => { w.hidden = !!h; } }); w.hidden = true; return w; } }),
   UITapGestureRecognizer: () => O("tap", { "initWithTarget:action:": (t, s) => O("tap", { "setNumberOfTapsRequired:": n => assert.strictEqual(n, 2), fire: () => t.call(s) }) }), UIImpactFeedbackGenerator: () => O("f", { "initWithStyle:": () => O("f", { impactOccurred: null }) }),
+  _UISceneSafeAreaCornerInsetConcreteResolver: () => O("r", { "initWithSafeAreaCornerInsetsForPortrait:landscapeLeft:portaitUpsideDown:landscapeRight:": (...c) => { const r = O("made"); r.corners = c; return r; } }),
   _UISceneBarPositionResolver: () => O("r", { "initWithPreferredBarPositionForPortrait:landscape:": (p, l) => { const r = O("made"); r.p = [p, l]; return r; } }) };
 let strip = null, dotW = null;
 const statics = { SBSystemApertureLayoutMetrics: { "metricsForWindowScene:": s => O("metrics", { "frameForSensorRegionInBounds:orientation:prefersHorizontalStatusBar:": () => s === cover.scene ? cover.camera : wide.camera }) }, NSValue: { "valueWithCGRect:": r => r }, CABasicAnimation: { "animationWithKeyPath:": k => { const a = O("a", { "setFromValue:": v => { a.from = v; }, "setToValue:": v => { a.to = v; }, "setDuration:": null, "setTimingFunction:": null }); return a; } }, CAMediaTimingFunction: { "functionWithName:": null }, UIColor: { clearColor: null, blackColor: null } };
@@ -64,10 +65,12 @@ ok("strip at the right edge", [strip.frame, strip.hidden], [[450, 120, 16, 280],
 ok("dock edge", H("SBHomeScreenController _verticalDockEdgeForScreenRegion:", cover.home, 8, 0).end, 2);
 ok("dock edge, wide display", H("SBHomeScreenController _verticalDockEdgeForScreenRegion:", wide.home, 8, 0).end, 8);
 ok("Control Center from the left", [H("SBControlCenterController _trailingStatusBarRegionAnchorsToRightEdge", O("cc", { _windowScene: cover.scene }), true).end, H("SBControlCenterController _trailingStatusBarRegionAnchorsToRightEdge", O("cc", { _windowScene: wide.scene }), true).end], [false, true]);
-const corners = hooks["_UISceneSafeAreaCornerInsetConcreteResolver initWithSafeAreaCornerInsetsForPortrait:landscapeLeft:portaitUpsideDown:landscapeRight:"], zero = [0, 0, 0, 0, 0, 0, 0, 0];
-const corner = (p, l, r) => { let got; const ret = corners(O("r"), (...x) => { got = x; }, p, l, zero, r); assert.strictEqual(ret, undefined, "a value was returned: one retain too many"); return got[0]; };
-ok("corners of the cluster", corner([0, 0, 0, 0, 0, 0, 88, 190], zero, zero), [88, 190, 0, 0, 0, 0, 84, 82]);
-ok("corners of the camera", corner([0, 0, 0, 0, 0, 0, 84, 82], [0, 0, 0, 0, 82, 84, 0, 0], [82, 84, 0, 0, 0, 0, 0, 0]), [84, 82, 0, 0, 0, 0, 84, 82]);
+const maker = { cluster: "initForSpringBoardWithCoverDisplayStatusBarCornerOfSize:", camera: "initForSpringBoardWithCoverDisplayCutoutCornerOfSize:" };
+const corner = (kind, size) => { let asked = 0; const r = hooks["_UISceneSafeAreaCornerInsetConcreteResolver " + maker[kind]](O("r"), () => { asked++; }, size); assert.strictEqual(asked, r ? 0 : 1); return r ? r.corners : "stock"; }, zero = [0, 0, 0, 0, 0, 0, 0, 0];
+ok("corners of the cluster", corner("cluster", [88, 190]), [[88, 190, 0, 0, 0, 0, 84, 82], zero, zero, zero]);
+ok("corners of the camera", corner("camera", [84, 82]), [[84, 82, 0, 0, 0, 0, 84, 82], [0, 0, 0, 0, 84, 82, 0, 0], [0, 0, 84, 82, 0, 0, 0, 0], [84, 82, 0, 0, 0, 0, 0, 0]]);
+assert(corner("camera", [84, 82]) === corner("camera", [84, 82])); ok("no cluster, no corner", corner("cluster", [0, 0]), "stock");
+prefs.cameraApps = false; ok("camera's corner not kept free", corner("cluster", [88, 190])[0], [88, 190, 0, 0, 0, 0, 0, 0]); prefs.cameraApps = true;
 let got; hooks["_UISceneSafeAreaEdgeInsetConcreteResolver initWithRotatingSafeAreaEdgeInsetsForPortrait:landscapeLeft:"](O("r"), (...x) => { got = x; }, [0, 0, 0, 84], [0, 0, 0, 0]); ok("column of the cluster", got[0], [0, 84, 0, 0]);
 const resolver = O("r", { "preferredBarPositionForOrientation:": o => o === 1 ? 3 : 1 }), bar1 = H("SBDeviceApplicationSceneHandle _barPositionResolverForVerticallyCompact:isContinuityDisplay:", cover.handle, resolver, false, false).end, bar2 = H("SBDeviceApplicationSceneHandle _barPositionResolverForVerticallyCompact:isContinuityDisplay:", cover.handle, resolver, false, false).end;
 assert(bar1 === bar2); ok("bars of apps leading, always the same object", bar1.p, [2, 1]); assert(H("SBDeviceApplicationSceneHandle _barPositionResolverForVerticallyCompact:isContinuityDisplay:", wide.handle, resolver, false, false).end === resolver);
@@ -84,14 +87,14 @@ ok("two taps: everything to the right", [cover.edge, cover.rootEdge, cover.inset
 ok("the dot is gone on the right", dotW.hidden, true); ok("animated", [Math.round(cover.around.animated ? 1 : 0)], [1]);
 ok("the page is kept", [H("SBFolderView _setCurrentPageIndex:deferringPageControlUpdate:", cover.root, undefined, 1, false).got[0], H("SBFolderView _setCurrentPageIndex:deferringPageControlUpdate:", wide.root, undefined, 1, false).got[0]], [2, 1]);
 clock += 4; ok("but not for long", H("SBFolderView _setCurrentPageIndex:deferringPageControlUpdate:", cover.root, undefined, 1, false).got[0], 1);
-ok("on the right SpringBoard's answers stay", [H("SBHomeScreenController _verticalDockEdgeForScreenRegion:", cover.home, 8, 0).end, corner([0, 0, 0, 0, 0, 0, 88, 190], zero, zero)], [8, [0, 0, 0, 0, 0, 0, 88, 190]]);
+ok("on the right SpringBoard's answers stay", [H("SBHomeScreenController _verticalDockEdgeForScreenRegion:", cover.home, 8, 0).end, corner("cluster", [88, 190])], [8, "stock"]);
 strip.tap.call("fire"); run(); ok("two taps: back to the left", [cover.edge, origin(cover.around)], [2, 370.3]);
 clock += 4; prefs.apps = false; prefFn(); cover.visibility = 2; H("SBHomeScreenController _updateStatusBarModeAssertionForContentVisibility:", cover.home); ok("without apps: stock while an app is in front", [origin(cover.around), origin(cover.islandAround)], [0, 0]);
 cover.visibility = 1; H("SBHomeScreenController _updateStatusBarModeAssertionForContentVisibility:", cover.home); ok("and left at home", [origin(cover.around), dotW.hidden], [370.3, false]); prefs.apps = true; prefFn();
 switchFn(false); ok("switched off: all as before", [cover.edge, cover.rootEdge, cover.insets, origin(cover.around), origin(cover.islandAround), strip.hidden, dotW.hidden], [8, 8, [54, 27, 70, 115], 0, 0, true, true]);
 switchFn(true); ok("and on again", [cover.edge, origin(cover.around), strip.hidden], [2, 370.3, false]);
 for (const [o, s, x] of gone) o.call(s, x); ok("jinsb went away: the moves are undone, the strip is hidden", [origin(cover.around), origin(cover.islandAround), strip.hidden, dotW.hidden], [0, 0, true, true]);
-cover.state = 2; clock += 4; ok("open phone: nothing for apps", corner([0, 0, 0, 0, 0, 0, 88, 190], zero, zero), [0, 0, 0, 0, 0, 0, 88, 190]);
+cover.state = 2; clock += 4; ok("open phone: nothing for apps", corner("cluster", [88, 190]), "stock");
 // after two taps the setting still says "left": a change of another setting must not move anything back, a change of this one does
 cover.state = 0; clock += 4; strip.tap.call("fire"); run(); ok("taps again", cover.edge, 8); prefFn(); ok("another setting: the side stays", cover.edge, 8);
 prefs.left = false; prefFn(); ok("the setting to right: right", cover.edge, 8); prefs.left = true; prefFn(); ok("the setting to left: left", cover.edge, 2);
