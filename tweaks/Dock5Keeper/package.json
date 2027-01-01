@@ -1,19 +1,19 @@
 {
   "id": "io.github.taney.dock5keeper",
-  "name": "Dock5 Keeper",
-  "version": "1.3",
+  "name": "Dock5 Restore",
+  "version": "1.4",
   "author": "taney",
   "section": "Home Screen",
   "only": "duo",
-  "description": "Remembers the fifth icon of the iPhone Duo dock and puts it back when the dock can hold five icons again.",
+  "description": "Once, when jinsb injects it, puts the remembered fifth icon back in the iPhone Duo dock if Dock5 has made room.",
   "prefs": [
-    { "kind": "note", "title": "Needs Dock5, or another change that lets the dock hold five icons. Keeper does not make the dock longer itself." },
+    { "kind": "note", "title": "Needs Dock5, or another change that lets the dock hold five icons. This tweak does not make the dock longer itself." },
     { "key": "restore", "title": "Restore automatically", "kind": "switch", "default": true },
     { "key": "fifthBundle", "title": "Fifth icon bundle id", "kind": "text", "default": "" },
     { "key": "fifthId", "title": "Saved fifth icon", "kind": "text", "default": "" },
     { "key": "fifthSavedBundle", "title": "Saved fifth icon bundle id", "kind": "text", "default": "" },
-    { "kind": "note", "title": "While the dock has five icons and the Home Screen is not being edited, Keeper saves the fifth one. With Restore automatically on, it puts that icon back once when the dock can hold five and has only four." },
-    { "kind": "note", "title": "Keeper checks quickly for a few seconds at start, then stops. It checks again when Home Screen editing ends, and after unlock or the screen turning on. It does not keep a timer running while idle." },
-    { "kind": "note", "title": "Keeper does nothing while icons are jiggling, a folder is open, or an icon drag is in progress. It inserts the saved icon into the dock list and does not remove an icon first." }
+    { "kind": "note", "title": "This runs once when jinsb injects it, then stops. If the dock already has five icons, it saves the fifth. If the dock has four and room for five, it puts the remembered icon back." },
+    { "kind": "note", "title": "To change the remembered app, type its bundle id, or put that app in the fifth dock slot and inject again." },
+    { "kind": "note", "title": "It does nothing while icons are jiggling, a folder is open, or an icon drag is in progress. It inserts the saved icon into the dock list and does not remove an icon first." }
   ]
 }
