@@ -13,9 +13,11 @@ const prefs = {
   one: "ClipLog", two: "Halide", three: "Camera", hold: "Flashlight",
   oneApp: "Halide", twoApp: "Halide", threeApp: "Apple Camera", holdApp: "Halide",
   oneBundle: "", twoBundle: "", threeBundle: "", holdBundle: "",
+  oneCamera: false, twoCamera: false, threeCamera: false, holdCamera: false,
   oneShortcut: "", twoShortcut: "", threeShortcut: "", holdShortcut: "",
-  holdTiming: "Match Action Button", holdFor: 1.0, wait: 275
+  holdTiming: "Match Action Button", holdFor: 1.0, wait: 275, quitCameraOnLock: true
 };
+let locked = false, lockHook;
 let clipLogRunning = true, clipLogOpen = false;
 let shownFrom = 0, shownFor = 0, holdTimeout = 0.75, front = "";
 const arbiter = obj({ longPressTimeout: () => holdTimeout });
@@ -49,10 +51,10 @@ const app = obj({
   "openURL:options:completionHandler:": (u, o, c) => { assert(c === null); out += "S"; launched.push(u.url); }
 });
 const ctx = {
-  cls: n => n === "SBRingerAlertElement" ? Picture : n === "UIImpactFeedbackGenerator" ? Haptic : n === "NSURL" ? NSURL : n === "SBActionHardwareButtonDomain" ? null : n === "CLPanel" ? (clipLogRunning ? { name: "CLPanel" } : null) : n === "JinsbClipLogPanel" ? null : (assert(n === "UIApplication"), { sharedApplication: () => app }),
+  cls: n => n === "SBRingerAlertElement" ? Picture : n === "UIImpactFeedbackGenerator" ? Haptic : n === "NSURL" ? NSURL : n === "SBActionHardwareButtonDomain" ? null : n === "CLPanel" ? (clipLogRunning ? { name: "CLPanel" } : null) : n === "JinsbClipLogPanel" ? null : n === "SBLockScreenManager" ? { call: sel => { assert(sel === "sharedInstance"); return { call: s => { assert(s === "isUILocked"); return locked; } }; } } : n === "FBSSystemService" ? { call: sel => { assert(sel === "sharedService"); return { call: (s, b, r, report, d) => { assert(s === "terminateApplication:forReason:andReport:withDescription:" && r === 1 && report === false && d === "CameraClick"); out += "Q"; launched.push("quit:" + b); if (front === b) front = ""; } }; } } : (assert(n === "UIApplication"), { sharedApplication: () => app }),
   post: name => { assert(name === "com.34306.cliplog.toggle"); out += clipLogOpen ? "p" : "P"; clipLogOpen = !clipLogOpen; },
   device, always: (...a) => fixed.push(a), pref: k => prefs[k], log: m => { out += "l"; if (m) launched.push("log:" + m); }, after: (s, fn) => timers.push({ at: now + s, fn }),
-  hook: (c, s, fn) => { assert(c === "SBCaptureHardwareButton" && s === "_captureButtonGestureRecognizerAction:"); hookFn = fn; return true; },
+  hook: (c, s, fn) => { if (c === "SBLockHardwareButton" && (s === "singlePress:" || s === "singlePress")) { lockHook = fn; return true; } assert(c === "SBCaptureHardwareButton" && s === "_captureButtonGestureRecognizerAction:"); hookFn = fn; return true; },
   Number, Object, String, encodeURIComponent
 };
 const source = fs.readFileSync(__dirname + "/../tweaks/CameraClick/tweak.js", "utf8");
@@ -99,6 +101,21 @@ prefs.one = "Shortcut"; prefs.oneShortcut = "Night Shot"; resetLaunch(); click(1
 
 prefs.one = "Halide"; halideOpens = false; front = ""; resetLaunch(); click(1); expect("Halide click-launch", "H"); step(0.5); expect("Halide fallback opens the app", "L");
 halideOpens = true;
+
+const lockPress = () => lockHook(null, () => { locked = true; }, null);
+front = "com.chromanoir.Zeit"; locked = false; prefs.quitCameraOnLock = true;
+lockPress(); expect("lock press itself does not quit yet", ""); step(0.3); expect("locking quits Halide", "Ql");
+assert.ok(launched.includes("quit:com.chromanoir.Zeit"));
+
+front = "com.apple.mobilesafari"; locked = false; lockPress(); step(0.3); expect("locking a non-camera app does not quit it", "");
+front = "com.apple.camera"; locked = false; prefs.quitCameraOnLock = false; lockPress(); step(0.3); expect("quit on lock can be turned off", "");
+prefs.quitCameraOnLock = true;
+front = "com.apple.camera"; locked = true; lockHook(null, () => {}, null); step(0.3); expect("a press while already locked does not quit the camera", "");
+front = "com.example.cam"; locked = false; prefs.one = "Open app"; prefs.oneApp = "Custom"; prefs.oneBundle = "com.example.cam"; prefs.oneCamera = false;
+lockPress(); step(0.3); expect("an unmarked custom app is not quit", "");
+prefs.oneCamera = true; front = "com.example.cam"; locked = false; lockPress(); step(0.3); expect("a custom app marked as a camera is quit", "Ql");
+prefs.oneCamera = false; prefs.one = "ClipLog"; prefs.oneApp = "Halide"; prefs.oneBundle = "";
+locked = false; front = "";
 
 prefs.one = "Action Button"; hasAction = false; click(1); step(1); expect("no Action Button: a line in the log", "l");
 assert.strictEqual(fixed.length, 0); hasAction = true; device.duo = true; vm.runInNewContext(source, { ...globals });

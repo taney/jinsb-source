@@ -5,12 +5,12 @@
   {
    "id": "io.github.taney.cameraclick",
    "name": "CameraClick (Halide)",
-   "version": "1.5",
+   "version": "1.6",
    "author": "taney",
    "description": "One, two and three clicks of Camera Control, and a hold, each run an action you choose: Nothing, Action Button, Flashlight, Silent Mode, ClipLog, Apple Camera, Halide, Open app, or Shortcut.",
    "section": "Buttons",
-   "file": "packages/io.github.taney.cameraclick-1.5.json",
-   "sha256": "519a80c37a6d33b33cf78131d08df6d50554077fde32acfd0eb9386d94847649",
+   "file": "packages/io.github.taney.cameraclick-1.6.json",
+   "sha256": "d559c81ffde7c16ab04bcb359c6c1ed2ce52f721d63323460b31511435306246",
    "icon": "icons/io.github.taney.cameraclick.png"
   },
   {
