@@ -1,6 +1,6 @@
 {
  "name": "taney",
- "description": "Taney's fork of elixss' jinsb tweaks: CameraClick with Halide, ClipLog and a hold, and DuoLeft.",
+ "description": "Taney's fork of elixss' jinsb tweaks: CameraClick with Halide, ClipLog and a hold, DuoLeft, and Dock5 Keeper.",
  "packages": [
   {
    "id": "io.github.taney.cameraclick",
@@ -12,6 +12,17 @@
    "file": "packages/io.github.taney.cameraclick-1.5.json",
    "sha256": "519a80c37a6d33b33cf78131d08df6d50554077fde32acfd0eb9386d94847649",
    "icon": "icons/io.github.taney.cameraclick.png"
+  },
+  {
+   "id": "io.github.taney.dock5keeper",
+   "name": "Dock5 Keeper",
+   "version": "1.0",
+   "author": "taney",
+   "description": "Remembers the fifth icon of the iPhone Duo dock and puts it back when the dock can hold five icons again.",
+   "section": "Home Screen",
+   "only": "duo",
+   "file": "packages/io.github.taney.dock5keeper-1.0.json",
+   "sha256": "1dffbf91be00aaaf837fef5636304092d6329f54b95222e7dce1e7896d51bb19"
   },
   {
    "id": "io.github.elixss.duoleft",

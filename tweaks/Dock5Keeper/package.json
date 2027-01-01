@@ -1,0 +1,17 @@
+{
+  "id": "io.github.taney.dock5keeper",
+  "name": "Dock5 Keeper",
+  "version": "1.0",
+  "author": "taney",
+  "section": "Home Screen",
+  "only": "duo",
+  "description": "Remembers the fifth icon of the iPhone Duo dock and puts it back when the dock can hold five icons again.",
+  "prefs": [
+    { "kind": "note", "title": "Needs Dock5, or another change that lets the dock hold five icons. Keeper does not make the dock longer itself." },
+    { "key": "fifthBundle", "title": "Fifth icon bundle id", "kind": "text", "default": "" },
+    { "key": "fifthId", "title": "Saved fifth icon", "kind": "text", "default": "" },
+    { "key": "fifthSavedBundle", "title": "Saved fifth icon bundle id", "kind": "text", "default": "" },
+    { "kind": "note", "title": "While the dock has five icons, Keeper saves the fifth one. Leave Fifth icon bundle id empty to use that saved icon. A bundle id typed there is used instead." },
+    { "kind": "note", "title": "Keeper checks every 4 seconds. It moves the icon only when the dock can hold five and currently has four. It does not add a second copy." }
+  ]
+}
