@@ -1,16 +1,16 @@
 {
  "name": "taney",
- "description": "Taney's fork of elixss' jinsb tweaks: CameraClick with Halide and a hold, and DuoLeft.",
+ "description": "Taney's fork of elixss' jinsb tweaks: CameraClick with Halide, ClipLog and a hold, and DuoLeft.",
  "packages": [
   {
    "id": "io.github.taney.cameraclick",
    "name": "CameraClick (Halide)",
-   "version": "1.1",
+   "version": "1.2",
    "author": "taney",
-   "description": "One, two and three clicks of Camera Control, and a hold, each run an action you choose: Nothing, Action Button, Flashlight, Silent Mode, Apple Camera, Halide, Open app, or Shortcut.",
+   "description": "One, two and three clicks of Camera Control, and a hold, each run an action you choose: Nothing, Action Button, Flashlight, Silent Mode, ClipLog, Apple Camera, Halide, Open app, or Shortcut.",
    "section": "Buttons",
-   "file": "packages/io.github.taney.cameraclick-1.1.json",
-   "sha256": "96b7d881e92a07216a9777e6e58d0ee07bf307fb59c66517ce3a4be628d9faa0",
+   "file": "packages/io.github.taney.cameraclick-1.2.json",
+   "sha256": "4a991f684129e1c0a171ee98c3213286f92d356a6cbc893738037dbd0cb5693d",
    "icon": "icons/io.github.taney.cameraclick.png"
   },
   {
