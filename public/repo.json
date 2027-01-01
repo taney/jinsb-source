@@ -16,13 +16,13 @@
   {
    "id": "io.github.elixss.duoleft",
    "name": "DuoLeft",
-   "version": "1.0",
+   "version": "1.2",
    "author": "elixss",
    "description": "The closed iPhone Duo for your left hand: dock, clock, status icons, Dynamic Island and the controls of apps go to the left side. Double-tap a side edge to switch. Nothing changes while the phone is open.",
    "section": "iPhone Duo",
    "only": "duo",
-   "file": "packages/io.github.elixss.duoleft-1.0.json",
-   "sha256": "9c50f331c4fa4787eee3447629ce9df0b3ad4c30c3d30b15f84fb3dd3bfcee5f",
+   "file": "packages/io.github.elixss.duoleft-1.2.json",
+   "sha256": "afc5f215ef9a28db07b19dd3bad7023a116257d791874ce1ab12567a0b7a3aa3",
    "icon": "icons/io.github.elixss.duoleft.png"
   }
  ],

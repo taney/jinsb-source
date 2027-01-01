@@ -20,7 +20,7 @@ const said = {};
 function safe(what, fn) {              // a view may be gone at any time: that must not stop the rest
   try { return fn(); } catch (e) { said[what] = (said[what] || 0) + 1; if (said[what] < 4) log(what + ": " + e); }
 }
-let running = true, side = on("left"), sidePref = side;
+let running = true, side = on("left");
 let docks = [], roots = [], bars = [], islands = [], library = [], today = [], searched = 0;
 let cover = null, coverScene = null, stock = [], cameras = {};
 const left = () => running && side;
@@ -88,8 +88,25 @@ function moveIsland(island, animated) {
     const pill = island.call("_primaryContainerView"); if (pill) dx = b[2] - 2 * pill.call("center")[0] + Number(pref("islandX"));
   }
   const was = around.call("bounds")[0] !== 0;
-  // The disc over the camera (below) gets its place with the next layout: only needed when the side changes.
+  // The black dot (below) gets its place with the next layout: only needed when the side changes.
   if (shift(around, dx, animated) && was !== (dx !== 0)) { view.call("setNeedsLayout"); whenGone(view, "setNeedsLayout", 0); }
+  if (dx) keepDot(island, view);
+}
+// The black dot of an island that shows nothing is not the island: two discs lie over the camera. SpringBoard works their
+// place out once per layout, from the island's view, so with that view moved they are on the left too. There they would
+// stay in front of what an open island shows (on the right that is the camera's corner, which is kept free). So they are
+// taken off the screen as soon as the island has something to show, and come back when it is small and still again.
+const DISCS = ["_magiciansCurtainView", "_highLevelMagiciansCurtainView"], AWAY = 1000, taken = [];
+function resting(island) { const pill = island.call("_primaryContainerView"), b = pill && pill.call("bounds"); return !b || b[2] < 40 && b[3] < 40; }
+function keepDot(island, view) {
+  const at = taken.findIndex(i => same(i, island)), rest = resting(island);
+  if (!rest && at < 0) {
+    taken.push(island);
+    for (const key of DISCS) safe("dot", () => { const disc = island.call("valueForKey:", key), f = disc && disc.call("frame"); if (f && f[1] > -AWAY / 2) disc.call("setFrame:", [f[0], f[1] - AWAY, f[2], f[3]]); });
+  } else if (rest && at >= 0) after(0.5, () => safe("dot", () => {        // (not in the middle of the island's animation)
+    const i = taken.findIndex(t => same(t, island)); if (i < 0 || !resting(island)) return;
+    taken.splice(i, 1); view.call("setNeedsLayout");
+  }));
 }
 // How far a status bar's cluster has to go inside the view around it.
 const inside = (bar, sel) => Number(bar.call("respondsToSelector:", sel)) ? bar : bar.call("subviews")[0];
@@ -148,9 +165,9 @@ hook("SBHomeScreenController", "_updateStatusBarModeAssertionForContentVisibilit
 hook("SBSystemApertureContainerView", "_notifyGeometryObserversCenterDidChange:", (self, orig) => {
   orig(); for (const i of islands) safe("island", () => { if (camera(i.call("_associatedWindowScene"))) moveIsland(i, false); });
 });
-// A black disc covers what the island shows at the camera. With the island on the left nothing has to be covered.
+// the discs' place, asked with every layout
 hook("SBSystemApertureViewController", "_magiciansCurtainFrame", (self, orig) => {
-  const f = orig(); return safe("disc", () => leftNow(self.call("_associatedWindowScene")) ? [f[0], -200 - f[3], f[2], f[3]] : undefined);
+  const f = orig(); return safe("dot", () => leftNow(self.call("_associatedWindowScene")) && !resting(self) ? [f[0], f[1] - AWAY, f[2], f[3]] : undefined);
 });
 // Pulling down from the cluster opens Control Center: "no" makes it the left edge.
 hook("SBControlCenterController", "_trailingStatusBarRegionAnchorsToRightEdge", (self, orig) => {
@@ -234,6 +251,8 @@ hook("NSUndoManager", "removeAllActions", (self, orig) => {
   orig(); if (!bell || !same(self, bell)) return;
   side = !side; log("two taps: to the " + (side ? "left" : "right"));
   safe("feedback", () => cls("UIImpactFeedbackGenerator").call("alloc").call("initWithStyle:", 1).call("impactOccurred"));
+  // jinsb versions that know setPref() keep the side as the setting too; its onPrefs() then finds nothing to change
+  if (typeof setPref === "function") setPref("left", side); else sideAsked = on("left");
   after(0.02, () => apply(true));
 });
 function gesture() {
@@ -307,5 +326,10 @@ function tick() {
   wasClosed = is; first = false;
 }
 after(0.5, tick); every(4, tick);
-onPrefs(() => { const p = on("left"); if (p !== sidePref) side = sidePref = p; apply(true); });
+// Without setPref() setting and side can differ after two taps: then only a change of the setting itself counts.
+let sideAsked = null;
+onPrefs(() => {
+  const p = on("left"); if (sideAsked !== p) { sideAsked = null; side = p; }
+  apply(true);
+});
 onSwitch(is => { running = is; apply(true); });

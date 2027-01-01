@@ -25,7 +25,9 @@ const world = (W, H, camX) => {        // one display
   w.around = view("around", [0, 0, W, H]); w.bar = view("STUIStatusBar", [0, 0, W, H], { superview: () => w.around, foregroundView: cluster, window: () => w.window, avoidanceFrame: () => w.avoid || [40, 20, 37, 62], "setAvoidanceFrame:": f => { w.avoid = f; } });
   w.barWindow = O("SBStatusBarWindow", { statusBar: () => w.bar, windowScene: w.scene, window: () => w.window });
   w.islandAround = view("around", [0, 0, W, H]); w.pillX = camX + 18.5; const iv = view("islandView", [0, 0, W, H], { superview: () => w.islandAround });
-  w.island = O("SBSystemApertureViewController", { view: iv, _associatedWindowScene: w.scene, _primaryContainerView: () => O("pill", { center: () => [w.pillX, 46] }), nextResponder: null }); w.pill = view("SBSystemApertureContainerView", [0, 0, 37, 37], { nextResponder: () => w.island });
+  w.size = [37, 37]; w.discs = {}; for (const k of ["_magiciansCurtainView", "_highLevelMagiciansCurtainView"]) { let f = [400, 28, 37, 37]; w.discs[k] = O("disc", { frame: () => f, "setFrame:": x => { f = x; } }); }
+  w.dots = () => Object.values(w.discs).map(d => d.call("frame")[1]); w.islandView = iv;
+  w.island = O("SBSystemApertureViewController", { "valueForKey:": k => w.discs[k], view: iv, _associatedWindowScene: w.scene, _primaryContainerView: () => O("pill", { center: () => [w.pillX, 46], bounds: () => [0, 0, ...w.size] }), nextResponder: null }); w.pill = view("SBSystemApertureContainerView", [0, 0, 37, 37], { nextResponder: () => w.island });
   w.handle = O("SBDeviceApplicationSceneHandle", { "reevaluateSafeAreaSettingsUsingAnimationSettings:": () => { w.appTold++; }, _windowScene: w.scene, currentInterfaceOrientation: () => 1 });
   w.app = view("SBDeviceApplicationSceneView", [0, 0, W, H], { window: () => w.window, sceneHandle: w.handle });
   return w;
@@ -70,7 +72,13 @@ const resolver = O("r", { "preferredBarPositionForOrientation:": o => o === 1 ? 
 assert(bar1 === bar2); ok("bars of apps leading, always the same object", bar1.p, [2, 1]); assert(H("SBDeviceApplicationSceneHandle _barPositionResolverForVerticallyCompact:isContinuityDisplay:", wide.handle, resolver, false, false).end === resolver);
 ok("avoidance frame mirrored back", H("SBWindowSceneStatusBarManager setAvoidanceFrame:reason:statusBar:animationSettings:options:", O("m", { statusBarWindow: cover.barWindow }), undefined, [40, 20, 37, 62], "r", null, null, 0).got[0], [389, 20, 37, 62]);
 ok("occlusion", H("SBSceneRegionsUpdater _statusBarOcclusionFrame", O("u", { windowScene: cover.scene }), [378, 0, 88, 190]).end, [0, 0, 88, 190]);
-ok("disc out of the way", H("SBSystemApertureViewController _magiciansCurtainFrame", cover.island, [400, 28, 37, 37]).end, [400, -237, 37, 37]);
+const dot = w => H("SBSystemApertureViewController _magiciansCurtainFrame", w.island, [400, 28, 37, 37]).end, layout = w => { if (w.islandView.laidOut) { w.islandView.laidOut = false; const f = dot(w); Object.values(w.discs).forEach(d => d.call("setFrame:", f)); } };
+const moved = w => { H("SBSystemApertureContainerView _notifyGeometryObserversCenterDidChange:", w.pill); };
+layout(cover); ok("the dot stays while the island shows nothing", cover.dots(), [28, 28]);
+cover.size = [37, 62]; cover.pillX = 418.5; moved(cover); ok("gone as soon as it shows something", cover.dots(), [-972, -972]); ok("also when it is laid out then", dot(cover), [400, -972, 37, 37]);
+cover.size = [300, 160]; moved(cover); ok("only once", cover.dots(), [-972, -972]); cover.size = [37, 37]; moved(cover); ok("not back during the animation", cover.dots(), [-972, -972]);
+cover.size = [37, 62]; run(); layout(cover); ok("nor when the island opens again", cover.dots(), [-972, -972]); cover.size = [37, 37]; moved(cover); run(); layout(cover); ok("back afterwards", cover.dots(), [28, 28]);
+moved(wide); wide.size = [200, 37]; moved(wide); layout(wide); ok("the wide display keeps its own", wide.dots(), [28, 28]); wide.size = [37, 37];
 const a = view("around", [0, 0, 466, 678]), appBar = view("STUIStatusBar", [0, 0, 466, 678], { superview: a, foregroundView: cover.bar.m.foregroundView, avoidanceFrame: [40, 20, 37, 62], "setAvoidanceFrame:": () => {} });
 H("SBDeviceApplicationSceneViewController _layoutStatusBar", O("vc", { "valueForKey:": k => (assert.strictEqual(k, "_statusBar"), appBar) })); ok("cluster of an app that is about to open", origin(a), round([-(466 - 844 + 7.7)])[0]);
 cover.pillX = 300; H("SBSystemApertureContainerView _notifyGeometryObserversCenterDidChange:", cover.pill); ok("island in another shape", origin(cover.islandAround), 134); cover.pillX = 418.5;
@@ -88,4 +96,9 @@ switchFn(false); ok("switched off: all as before", [cover.edge, cover.rootEdge, 
 switchFn(true); ok("and on again", [cover.edge, origin(cover.around), strip.hidden], [2, 370.3, false]);
 for (const [o, s, x] of gone) o.call(s, x); ok("jinsb went away: the moves are undone, the strip is hidden", [origin(cover.around), origin(cover.islandAround), strip.hidden], [0, 0, true]);
 cover.state = 2; clock += 4; ok("open phone: nothing for apps", corner([0, 0, 0, 0, 0, 0, 88, 190], zero, zero), [0, 0, 0, 0, 0, 0, 88, 190]);
+// after two taps the setting still says "left": a change of another setting must not move anything back, a change of this one does
+cover.state = 0; clock += 4; strip.tap.call("fire"); run(); ok("taps again", cover.edge, 8); prefFn(); ok("another setting: the side stays", cover.edge, 8);
+prefs.left = false; prefFn(); ok("the setting to right: right", cover.edge, 8); prefs.left = true; prefFn(); ok("the setting to left: left", cover.edge, 2);
+ctx.setPref = (k, v) => { assert.strictEqual(k, "left"); prefs.left = v; prefFn(); }; clock += 4; strip.tap.call("fire"); run(); ok("with setPref the setting follows the taps", [prefs.left, cover.edge], [false, 8]);
+prefs.left = true; prefFn(); ok("and the Shortcuts action works from there", cover.edge, 2);
 assert(!lines.some(l => /Error|no method/.test(l)), lines.join("\n")); console.log("all checks passed");
