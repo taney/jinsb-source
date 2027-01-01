@@ -1,6 +1,6 @@
 # Taney's source for jinsb
 
-This is a GPL-3.0 fork of [elixss/jinsb-source](https://github.com/elixss/jinsb-source). CameraClick is modified; DuoLeft is unchanged. Credit for the original tweaks belongs to elixss.
+This is a GPL-3.0 fork of [elixss/jinsb-source](https://github.com/elixss/jinsb-source). CameraClick is modified; DuoLeft is unchanged. Dock5 Keeper is new. Credit for the original tweaks belongs to elixss.
 
 Add this address in jinsb's Sources tab, or in Samae's Tweak Sources:
 
@@ -10,6 +10,7 @@ Add this address in jinsb's Sources tab, or in Samae's Tweak Sources:
 |---|---|
 | CameraClick (Halide) | one, two and three clicks of Camera Control, and a hold, each run an action you choose |
 | DuoLeft | the closed iPhone Duo for the left hand: dock, clock, status icons, Dynamic Island and the controls of apps on the left; two taps on a side edge switch sides |
+| Dock5 Keeper | remembers the fifth dock icon and puts it back when the dock can hold five icons again |
 
 Defaults: one click toggles ClipLog, two clicks open Halide (`com.chromanoir.Zeit`), three clicks open Apple Camera (`com.apple.camera`), and a hold toggles the flashlight. Each of those four slots can be set to Nothing, Action Button, Flashlight, Silent Mode, ClipLog, Camera, Halide, Open app, or Shortcut.
 
@@ -25,7 +26,9 @@ Camera, Halide and Open app go through Camera Control's click-launch, which is t
 
 While a camera app is open, iOS gives Camera Control to that app. CameraClick leaves those clicks alone, so they stay shutter presses. Switching from one camera app to another from inside the open camera app is not supported, because the open camera app receives the clicks as shutter presses.
 
-`tweaks/` holds the sources, `public/` is made from them with jinsb's `tools/make_source.py . -o public`. Tests: `node tests/cameraclick.test.js`, `node tests/duoleft.test.js`.
+Dock5 Keeper is for the iPhone Duo dock after jinsb's Dock5 has let that dock hold five icons. Keeper does not change the dock size. While the dock model has five icons, it saves the fifth icon's node identifier and bundle id. **Fifth icon bundle id** overrides that saved icon when it is not empty. Every 4 seconds, and when the tweak is switched on, Keeper looks at the dock model. If the dock can hold five icons and has only four, it finds the remembered icon with `SBHIconModel` `leafIconForIdentifier:`, removes it from its current list, and inserts it at index 4 of the dock list with `SBIconListModel` `insertIcon:atIndex:`. It then marks the icon state dirty and asks the model to save. It does nothing if the dock is full, if the dock still holds only four, or if the icon is already in the dock. The dock view is taken from `SBHIconManager` `floatingDockListView` and kept; the view tree is searched only if that view is missing. These SpringBoard calls are taken from iOS 15 headers and common icon-model use. They are not tested on the iPhone Duo with iOS 27.1.
+
+`tweaks/` holds the sources, `public/` is made from them with jinsb's `tools/make_source.py . -o public`. Tests: `node tests/cameraclick.test.js`, `node tests/duoleft.test.js`, `node tests/dock5keeper.test.js`.
 
 DuoLeft is also an [app of its own](https://github.com/elixss/DuoLeft), CameraClick [too](https://github.com/elixss/CameraClick). Use either the app or the tweak, not both at the same time. In the custom jinsb 2.3.2 build, double-tapping an edge saves the new side in the **Controls on the left** setting, so it survives reopening jinsb. On older builds without `setPref`, the gesture switches sides only until jinsb reloads the setting. That 2.3.2 build also has a **Change Tweak Setting** Shortcuts action that can toggle this setting ([upstream PR](https://github.com/34306/jinsb/pull/112)).
 
