@@ -1,17 +1,18 @@
 {
   "id": "io.github.taney.dock5keeper",
   "name": "Dock5 Keeper",
-  "version": "1.1",
+  "version": "1.2",
   "author": "taney",
   "section": "Home Screen",
   "only": "duo",
-  "description": "Remembers the fifth icon of the iPhone Duo dock. It does not move icons.",
+  "description": "Remembers the fifth icon of the iPhone Duo dock and puts it back when the dock can hold five icons again.",
   "prefs": [
     { "kind": "note", "title": "Needs Dock5, or another change that lets the dock hold five icons. Keeper does not make the dock longer itself." },
+    { "key": "restore", "title": "Restore automatically", "kind": "switch", "default": true },
     { "key": "fifthBundle", "title": "Fifth icon bundle id", "kind": "text", "default": "" },
     { "key": "fifthId", "title": "Saved fifth icon", "kind": "text", "default": "" },
     { "key": "fifthSavedBundle", "title": "Saved fifth icon bundle id", "kind": "text", "default": "" },
-    { "kind": "note", "title": "While the dock has five icons and the Home Screen is not being edited, Keeper saves the fifth one. It does not move or remove icons, so dragging into the dock stays with iOS." },
-    { "kind": "note", "title": "Keeper checks every 4 seconds and does nothing while icons are jiggling, a folder is open, or an icon drag is in progress." }
+    { "kind": "note", "title": "While the dock has five icons and the Home Screen is not being edited, Keeper saves the fifth one. With Restore automatically on, it puts that icon back once when the dock can hold five and has only four." },
+    { "kind": "note", "title": "Keeper does nothing while icons are jiggling, a folder is open, or an icon drag is in progress. It inserts the saved icon into the dock list and does not remove an icon first." }
   ]
 }

@@ -16,13 +16,13 @@
   {
    "id": "io.github.taney.dock5keeper",
    "name": "Dock5 Keeper",
-   "version": "1.1",
+   "version": "1.2",
    "author": "taney",
-   "description": "Remembers the fifth icon of the iPhone Duo dock. It does not move icons.",
+   "description": "Remembers the fifth icon of the iPhone Duo dock and puts it back when the dock can hold five icons again.",
    "section": "Home Screen",
    "only": "duo",
-   "file": "packages/io.github.taney.dock5keeper-1.1.json",
-   "sha256": "849b6bc0ffb251127368664400e5eed1d6a1c17cb3015f0a1e9f21fe186a941f"
+   "file": "packages/io.github.taney.dock5keeper-1.2.json",
+   "sha256": "6cff3ee412bdfd2eadb64c2b148afffd02d7c1eb4af8d7bf1563f187204e4bad"
   },
   {
    "id": "io.github.elixss.duoleft",
