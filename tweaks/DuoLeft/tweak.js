@@ -88,25 +88,25 @@ function moveIsland(island, animated) {
     const pill = island.call("_primaryContainerView"); if (pill) dx = b[2] - 2 * pill.call("center")[0] + Number(pref("islandX"));
   }
   const was = around.call("bounds")[0] !== 0;
-  // The black dot (below) gets its place with the next layout: only needed when the side changes.
+  // SpringBoard's disc (below) gets its place with the next layout: only needed when the side changes.
   if (shift(around, dx, animated) && was !== (dx !== 0)) { view.call("setNeedsLayout"); whenGone(view, "setNeedsLayout", 0); }
-  if (dx) keepDot(island, view);
+  safe("dot", () => showDot(island, view));
 }
-// The black dot of an island that shows nothing is not the island: two discs lie over the camera. SpringBoard works their
-// place out once per layout, from the island's view, so with that view moved they are on the left too. There they would
-// stay in front of what an open island shows (on the right that is the camera's corner, which is kept free). So they are
-// taken off the screen as soon as the island has something to show, and come back when it is small and still again.
-const DISCS = ["_magiciansCurtainView", "_highLevelMagiciansCurtainView"], AWAY = 1000, taken = [];
-function resting(island) { const pill = island.call("_primaryContainerView"), b = pill && pill.call("bounds"); return !b || b[2] < 40 && b[3] < 40; }
-function keepDot(island, view) {
-  const at = taken.findIndex(i => same(i, island)), rest = resting(island);
-  if (!rest && at < 0) {
-    taken.push(island);
-    for (const key of DISCS) safe("dot", () => { const disc = island.call("valueForKey:", key), f = disc && disc.call("frame"); if (f && f[1] > -AWAY / 2) disc.call("setFrame:", [f[0], f[1] - AWAY, f[2], f[3]]); });
-  } else if (rest && at >= 0) after(0.5, () => safe("dot", () => {        // (not in the middle of the island's animation)
-    const i = taken.findIndex(t => same(t, island)); if (i < 0 || !resting(island)) return;
-    taken.splice(i, 1); view.call("setNeedsLayout");
-  }));
+// The black dot of an island that shows nothing is not the island: it is a disc SpringBoard lays over the camera, in front of
+// everything. On the left it would be a hole in what an open island shows, so it is taken away there (_magiciansCurtainFrame).
+// A dot of our own takes its place, in a window behind the island: whatever the island shows covers it.
+let dot = null;
+function showDot(island, view) {
+  const scene = island.call("_associatedWindowScene"), cam = camera(scene); if (!cam || !cover) return;
+  const b = view.call("bounds"), want = upright(b[2], b[3]) && leftNow(scene);
+  if (!dot) {
+    const root = want && roots.find(r => camera(sceneOf(r))); if (!root) return;
+    dot = cls("UIWindow").call("alloc").call("initWithWindowScene:", sceneOf(root));
+    dot.call("setWindowLevel:", 1098); dot.call("setUserInteractionEnabled:", false); dot.call("setBackgroundColor:", cls("UIColor").call("blackColor"));
+    dot.call("layer").call("setCornerRadius:", cam[2] / 2); whenGone(dot, "setHidden:", 1);
+  }
+  if (want) dot.call("setFrame:", [cover[0] - cam[0] - cam[2] + Number(pref("islandX")), cam[1], cam[2], cam[3]]);
+  if (!!Number(dot.call("isHidden")) === want) dot.call("setHidden:", !want);
 }
 // How far a status bar's cluster has to go inside the view around it.
 const inside = (bar, sel) => Number(bar.call("respondsToSelector:", sel)) ? bar : bar.call("subviews")[0];
@@ -165,9 +165,9 @@ hook("SBHomeScreenController", "_updateStatusBarModeAssertionForContentVisibilit
 hook("SBSystemApertureContainerView", "_notifyGeometryObserversCenterDidChange:", (self, orig) => {
   orig(); for (const i of islands) safe("island", () => { if (camera(i.call("_associatedWindowScene"))) moveIsland(i, false); });
 });
-// the discs' place, asked with every layout
+// the disc's place, asked with every layout
 hook("SBSystemApertureViewController", "_magiciansCurtainFrame", (self, orig) => {
-  const f = orig(); return safe("dot", () => leftNow(self.call("_associatedWindowScene")) && !resting(self) ? [f[0], f[1] - AWAY, f[2], f[3]] : undefined);
+  const f = orig(); return safe("disc", () => leftNow(self.call("_associatedWindowScene")) ? [f[0], -200 - f[3], f[2], f[3]] : undefined);
 });
 // Pulling down from the cluster opens Control Center: "no" makes it the left edge.
 hook("SBControlCenterController", "_trailingStatusBarRegionAnchorsToRightEdge", (self, orig) => {

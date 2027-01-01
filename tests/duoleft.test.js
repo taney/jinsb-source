@@ -36,11 +36,12 @@ const cover = world(466, 678, 400), wide = world(626, 890, 300); wide.camera = [
 const both = k => [cover[k], wide[k]]; let current = both;
 const found = { SBFloatingDockView: "dock", SBRootFolderView: "root", SBStatusBarWindow: "barWindow", SBSystemApertureContainerView: "pill", SBDeviceApplicationSceneView: "app" };
 const make = { NSUndoManager: () => { const u = O("NSUndoManager", { "setGroupsByEvent:": null, beginUndoGrouping: () => { u.level = 1; }, endUndoGrouping: () => { u.level = 0; }, "registerUndoWithTarget:selector:object:": (t, s, o) => { assert.strictEqual(s, "setValuesForKeysWithDictionary:"); u.list.push(() => t.call("setBounds:", o.bounds)); }, undo: () => { assert.strictEqual(u.level, 0, "undo in an open group is an exception"); u.list.forEach(f => f()); }, removeAllActions: () => hooks["NSUndoManager removeAllActions"](u, () => {}) }); u.list = []; return u; },
-  UIWindow: () => O("UIWindow", { "initWithWindowScene:": s => { strip = O("UIWindow", { "setWindowLevel:": null, "setBackgroundColor:": null, "addGestureRecognizer:": g => { strip.tap = g; }, "setFrame:": f => { strip.frame = f; }, isHidden: () => strip.hidden, "setHidden:": h => { strip.hidden = !!h; } }); strip.hidden = true; assert.strictEqual(s, cover.scene); return strip; } }),
+  UIWindow: () => O("UIWindow", { "initWithWindowScene:": s => { assert.strictEqual(s, cover.scene); const w = O("UIWindow", { "setWindowLevel:": l => { w.level = l; if (l === 1099) strip = w; else dotW = w; }, "setBackgroundColor:": null, "setUserInteractionEnabled:": e => assert.strictEqual(e, false), layer: () => O("CALayer", { "setCornerRadius:": r => { w.radius = r; } }),
+    "addGestureRecognizer:": g => { w.tap = g; }, "setFrame:": f => { w.frame = f; }, isHidden: () => w.hidden, "setHidden:": h => { w.hidden = !!h; } }); w.hidden = true; return w; } }),
   UITapGestureRecognizer: () => O("tap", { "initWithTarget:action:": (t, s) => O("tap", { "setNumberOfTapsRequired:": n => assert.strictEqual(n, 2), fire: () => t.call(s) }) }), UIImpactFeedbackGenerator: () => O("f", { "initWithStyle:": () => O("f", { impactOccurred: null }) }),
   _UISceneBarPositionResolver: () => O("r", { "initWithPreferredBarPositionForPortrait:landscape:": (p, l) => { const r = O("made"); r.p = [p, l]; return r; } }) };
-let strip = null;
-const statics = { SBSystemApertureLayoutMetrics: { "metricsForWindowScene:": s => O("metrics", { "frameForSensorRegionInBounds:orientation:prefersHorizontalStatusBar:": () => s === cover.scene ? cover.camera : wide.camera }) }, NSValue: { "valueWithCGRect:": r => r }, CABasicAnimation: { "animationWithKeyPath:": k => { const a = O("a", { "setFromValue:": v => { a.from = v; }, "setToValue:": v => { a.to = v; }, "setDuration:": null, "setTimingFunction:": null }); return a; } }, CAMediaTimingFunction: { "functionWithName:": null }, UIColor: { clearColor: null } };
+let strip = null, dotW = null;
+const statics = { SBSystemApertureLayoutMetrics: { "metricsForWindowScene:": s => O("metrics", { "frameForSensorRegionInBounds:orientation:prefersHorizontalStatusBar:": () => s === cover.scene ? cover.camera : wide.camera }) }, NSValue: { "valueWithCGRect:": r => r }, CABasicAnimation: { "animationWithKeyPath:": k => { const a = O("a", { "setFromValue:": v => { a.from = v; }, "setToValue:": v => { a.to = v; }, "setDuration:": null, "setTimingFunction:": null }); return a; } }, CAMediaTimingFunction: { "functionWithName:": null }, UIColor: { clearColor: null, blackColor: null } };
 const hooks = {}, timers = []; let clock = 1000, prefFn, switchFn, tickFn; const lines = [];
 const cls = name => { const c = O("class", { ...(statics[name] || {}), alloc: () => { const o = make[name](); if (!("init" in o.m)) o.m.init = o; return o; } }); c.name = name; c.m["isEqual:"] = o => o === c; return c; };
 const ctx = { cls, pref: k => prefs[k], log: (...a) => lines.push(a.join(" ")), device: { duo: true }, views: n => found[n] ? both(found[n]) : [], whenGone: (o, s, a) => gone.push([o, s, a]), after: (s, fn) => timers.push(fn), every: (s, fn) => { tickFn = fn; },
@@ -72,29 +73,24 @@ const resolver = O("r", { "preferredBarPositionForOrientation:": o => o === 1 ? 
 assert(bar1 === bar2); ok("bars of apps leading, always the same object", bar1.p, [2, 1]); assert(H("SBDeviceApplicationSceneHandle _barPositionResolverForVerticallyCompact:isContinuityDisplay:", wide.handle, resolver, false, false).end === resolver);
 ok("avoidance frame mirrored back", H("SBWindowSceneStatusBarManager setAvoidanceFrame:reason:statusBar:animationSettings:options:", O("m", { statusBarWindow: cover.barWindow }), undefined, [40, 20, 37, 62], "r", null, null, 0).got[0], [389, 20, 37, 62]);
 ok("occlusion", H("SBSceneRegionsUpdater _statusBarOcclusionFrame", O("u", { windowScene: cover.scene }), [378, 0, 88, 190]).end, [0, 0, 88, 190]);
-const dot = w => H("SBSystemApertureViewController _magiciansCurtainFrame", w.island, [400, 28, 37, 37]).end, layout = w => { if (w.islandView.laidOut) { w.islandView.laidOut = false; const f = dot(w); Object.values(w.discs).forEach(d => d.call("setFrame:", f)); } };
-const moved = w => { H("SBSystemApertureContainerView _notifyGeometryObserversCenterDidChange:", w.pill); };
-layout(cover); ok("the dot stays while the island shows nothing", cover.dots(), [28, 28]);
-cover.size = [37, 62]; cover.pillX = 418.5; moved(cover); ok("gone as soon as it shows something", cover.dots(), [-972, -972]); ok("also when it is laid out then", dot(cover), [400, -972, 37, 37]);
-cover.size = [300, 160]; moved(cover); ok("only once", cover.dots(), [-972, -972]); cover.size = [37, 37]; moved(cover); ok("not back during the animation", cover.dots(), [-972, -972]);
-cover.size = [37, 62]; run(); layout(cover); ok("nor when the island opens again", cover.dots(), [-972, -972]); cover.size = [37, 37]; moved(cover); run(); layout(cover); ok("back afterwards", cover.dots(), [28, 28]);
-moved(wide); wide.size = [200, 37]; moved(wide); layout(wide); ok("the wide display keeps its own", wide.dots(), [28, 28]); wide.size = [37, 37];
+ok("SpringBoard's disc out of the way", H("SBSystemApertureViewController _magiciansCurtainFrame", cover.island, [400, 28, 37, 37]).end, [400, -237, 37, 37]);
+ok("a dot of our own at the island's place, behind it", [dotW.frame, dotW.hidden, dotW.level < 1099, dotW.radius], [[29, 28, 37, 37], false, true, 18.5]);
 const a = view("around", [0, 0, 466, 678]), appBar = view("STUIStatusBar", [0, 0, 466, 678], { superview: a, foregroundView: cover.bar.m.foregroundView, avoidanceFrame: [40, 20, 37, 62], "setAvoidanceFrame:": () => {} });
 H("SBDeviceApplicationSceneViewController _layoutStatusBar", O("vc", { "valueForKey:": k => (assert.strictEqual(k, "_statusBar"), appBar) })); ok("cluster of an app that is about to open", origin(a), round([-(466 - 844 + 7.7)])[0]);
 cover.pillX = 300; H("SBSystemApertureContainerView _notifyGeometryObserversCenterDidChange:", cover.pill); ok("island in another shape", origin(cover.islandAround), 134); cover.pillX = 418.5;
 
 clock += 4; const told = cover.appTold; strip.tap.call("fire"); run();
 ok("two taps: everything to the right", [cover.edge, cover.rootEdge, cover.insets, origin(cover.around), origin(cover.islandAround), strip.frame, cover.appTold - told], [8, 8, [54, 27, 70, 115], 0, 0, [0, 120, 16, 280], 1]);
-ok("animated", [Math.round(cover.around.animated ? 1 : 0)], [1]);
+ok("the dot is gone on the right", dotW.hidden, true); ok("animated", [Math.round(cover.around.animated ? 1 : 0)], [1]);
 ok("the page is kept", [H("SBFolderView _setCurrentPageIndex:deferringPageControlUpdate:", cover.root, undefined, 1, false).got[0], H("SBFolderView _setCurrentPageIndex:deferringPageControlUpdate:", wide.root, undefined, 1, false).got[0]], [2, 1]);
 clock += 4; ok("but not for long", H("SBFolderView _setCurrentPageIndex:deferringPageControlUpdate:", cover.root, undefined, 1, false).got[0], 1);
 ok("on the right SpringBoard's answers stay", [H("SBHomeScreenController _verticalDockEdgeForScreenRegion:", cover.home, 8, 0).end, corner([0, 0, 0, 0, 0, 0, 88, 190], zero, zero)], [8, [0, 0, 0, 0, 0, 0, 88, 190]]);
 strip.tap.call("fire"); run(); ok("two taps: back to the left", [cover.edge, origin(cover.around)], [2, 370.3]);
 clock += 4; prefs.apps = false; prefFn(); cover.visibility = 2; H("SBHomeScreenController _updateStatusBarModeAssertionForContentVisibility:", cover.home); ok("without apps: stock while an app is in front", [origin(cover.around), origin(cover.islandAround)], [0, 0]);
-cover.visibility = 1; H("SBHomeScreenController _updateStatusBarModeAssertionForContentVisibility:", cover.home); ok("and left at home", origin(cover.around), 370.3); prefs.apps = true; prefFn();
-switchFn(false); ok("switched off: all as before", [cover.edge, cover.rootEdge, cover.insets, origin(cover.around), origin(cover.islandAround), strip.hidden], [8, 8, [54, 27, 70, 115], 0, 0, true]);
+cover.visibility = 1; H("SBHomeScreenController _updateStatusBarModeAssertionForContentVisibility:", cover.home); ok("and left at home", [origin(cover.around), dotW.hidden], [370.3, false]); prefs.apps = true; prefFn();
+switchFn(false); ok("switched off: all as before", [cover.edge, cover.rootEdge, cover.insets, origin(cover.around), origin(cover.islandAround), strip.hidden, dotW.hidden], [8, 8, [54, 27, 70, 115], 0, 0, true, true]);
 switchFn(true); ok("and on again", [cover.edge, origin(cover.around), strip.hidden], [2, 370.3, false]);
-for (const [o, s, x] of gone) o.call(s, x); ok("jinsb went away: the moves are undone, the strip is hidden", [origin(cover.around), origin(cover.islandAround), strip.hidden], [0, 0, true]);
+for (const [o, s, x] of gone) o.call(s, x); ok("jinsb went away: the moves are undone, the strip is hidden", [origin(cover.around), origin(cover.islandAround), strip.hidden, dotW.hidden], [0, 0, true, true]);
 cover.state = 2; clock += 4; ok("open phone: nothing for apps", corner([0, 0, 0, 0, 0, 0, 88, 190], zero, zero), [0, 0, 0, 0, 0, 0, 88, 190]);
 // after two taps the setting still says "left": a change of another setting must not move anything back, a change of this one does
 cover.state = 0; clock += 4; strip.tap.call("fire"); run(); ok("taps again", cover.edge, 8); prefFn(); ok("another setting: the side stays", cover.edge, 8);
