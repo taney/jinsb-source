@@ -1,7 +1,7 @@
 {
   "id": "io.github.taney.dock5keeper",
   "name": "Dock5 Keeper",
-  "version": "1.2",
+  "version": "1.3",
   "author": "taney",
   "section": "Home Screen",
   "only": "duo",
@@ -13,6 +13,7 @@
     { "key": "fifthId", "title": "Saved fifth icon", "kind": "text", "default": "" },
     { "key": "fifthSavedBundle", "title": "Saved fifth icon bundle id", "kind": "text", "default": "" },
     { "kind": "note", "title": "While the dock has five icons and the Home Screen is not being edited, Keeper saves the fifth one. With Restore automatically on, it puts that icon back once when the dock can hold five and has only four." },
+    { "kind": "note", "title": "Keeper checks quickly for a few seconds at start, then stops. It checks again when Home Screen editing ends, and after unlock or the screen turning on. It does not keep a timer running while idle." },
     { "kind": "note", "title": "Keeper does nothing while icons are jiggling, a folder is open, or an icon drag is in progress. It inserts the saved icon into the dock list and does not remove an icon first." }
   ]
 }

@@ -1,9 +1,9 @@
 // Dock5 Keeper - put the fifth dock icon back after Dock5 lets the iPhone Duo dock hold five icons.
-// The move is SBIconListModel insertIcon:atIndex: on the dock list. iOS 26 headers show that insert on the
-// destination list, and the same class removes the icon from its old place only inside
-// removeIconFromOtherPositionsInHierarchy:forInsertingAtIndex:. Keeper never calls removeIcon:.
-const EVERY = 4;
-let running = true, stop = null, dockView = null, lastNote = "", acted = false;
+// The move is SBIconListModel insertIcon:atIndex: on the dock list. Keeper never calls removeIcon:.
+// There is no steady timer. A short check runs at start, and again after editing ends or the screen unlocks.
+const FAST = 0.4, START_FOR = 15, WAKE_FOR = 5;
+let running = true, dockView = null, lastNote = "", acted = false, burstGen = 0;
+let seenRestore = null, seenBundle = null;
 
 const text = v => String(v || "").trim();
 function note(msg) { if (msg === lastNote) return; lastNote = msg; log("Dock5 Keeper: " + msg); }
@@ -95,7 +95,7 @@ function sameIcon(icon, id) {
 }
 function listHas(list, icon, id) {
   if (!list) return false;
-  if (icon && responds(list, "directlyContainsIcon:") && flag(list, "directlyContainsIcon:") !== null) {
+  if (icon && responds(list, "directlyContainsIcon:")) {
     try { if (Number(list.call("directlyContainsIcon:", icon))) return true; } catch (e) {}
   }
   for (const item of iconsOf(list)) if (item === icon || sameIcon(item, id) || (icon && sameIcon(item, iconKey(icon)))) return true;
@@ -166,31 +166,83 @@ function restore() {
   } catch (e) { note("could not put " + id + " back: " + e); }
 }
 function tick() {
-  if (!running) return;
+  if (!running) return false;
   const dock = dockModel();
-  if (!dock) return;
+  if (!dock) return false;
   const icons = iconsOf(dock);
   const count = Number(tryCall(dock, "numberOfIcons"));
   const n = count || icons.length;
   const max = Number(tryCall(dock, "maxNumberOfIcons"));
-  if (!(max >= 5)) { acted = false; return; }
-  if (busy()) return;
-  if (n >= 5 && icons[4]) { remember(icons[4]); acted = true; return; }
-  if (n !== 4 || acted || !restoreOn()) return;
+  if (!(max >= 5)) { acted = false; return false; }
+  if (busy()) return false;
+  if (n >= 5 && icons[4]) { remember(icons[4]); acted = true; return true; }
+  if (!restoreOn()) return true;
+  if (n !== 4) return true;
+  const id = text(pref("fifthBundle")) || text(pref("fifthId"));
+  if (id && listHas(dock, null, id)) { acted = true; return true; }
+  if (acted) return true;
   acted = true;
   restore();
+  return true;
+}
+function burst(seconds) {
+  const gen = ++burstGen;
+  const until = Date.now() + seconds * 1000;
+  const step = () => {
+    if (!running || gen !== burstGen) return;
+    const done = tick();
+    if (done || Date.now() >= until) return;
+    after(FAST, step);
+  };
+  step();
+}
+function wake() {
+  if (!running) return;
+  const dock = dockModel();
+  const id = text(pref("fifthBundle")) || text(pref("fifthId"));
+  if (dock && id && !listHas(dock, null, id)) acted = false;
+  burst(WAKE_FOR);
+}
+function pass(name, sel, then) {
+  return hook(name, sel, (self, orig, ...args) => {
+    const result = orig(...args);
+    try { then(...args); } catch (e) { note(sel + ": " + e); }
+    return result;
+  });
+}
+function watchEditing() {
+  const ended = on => { if (!(Number(on) || on === true)) after(0.3, () => { if (running) burst(WAKE_FOR); }); };
+  let hooked = pass("SBHIconManager", "setEditing:", ended);
+  hooked = pass("SBHIconManager", "setEditing:fromIconListView:", ended) || hooked;
+  hooked = pass("SBHIconManager", "setEditing:withFeedbackBehavior:", (on) => ended(on)) || hooked;
+  if (!hooked) note("no Home Screen editing method to watch");
+}
+function watchWake() {
+  const unlocked = pass("SBLockScreenManager", "unlockUIFromSource:withOptions:", () => wake());
+  const lit = pass("SBBacklightController", "turnOnScreenFullyWithBacklightSource:", () => wake());
+  if (!unlocked && !lit) note("no unlock or screen-on method to watch");
 }
 function start() {
-  if (stop) stop();
   acted = false;
-  stop = every(EVERY, tick);
-  tick();
+  seenRestore = restoreOn();
+  seenBundle = text(pref("fifthBundle"));
+  burst(START_FOR);
 }
 onSwitch(on => {
   running = !!on;
+  burstGen++;
   if (running) start();
-  else if (stop) { stop(); stop = null; }
 });
-onPrefs(() => { if (running) tick(); });
+onPrefs(() => {
+  if (!running) return;
+  const nowRestore = restoreOn(), nowBundle = text(pref("fifthBundle"));
+  if (nowRestore === seenRestore && nowBundle === seenBundle) return;
+  seenRestore = nowRestore;
+  seenBundle = nowBundle;
+  acted = false;
+  burst(START_FOR);
+});
+watchEditing();
+watchWake();
 if (!cls("SBIconController")) note("SBIconController is missing");
 else start();
