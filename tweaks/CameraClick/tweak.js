@@ -12,7 +12,8 @@ const APPS = {
   "Apple Camera": APPLE, Halide: HALIDE, "Blackmagic Camera": "com.blackmagic-design.DaVinciCamera",
   Kino: "camera.lux.kino", ProCamera: "com.cocologics.ProCamera", Obscura: "com.benricemccarthy.obscura-3"
 };
-let clicks = 0, turn = 0, held = false, waiting = null, shown = 0, holdSeq = 0, heldLong = false, loggedHold = false, ours = false;
+let clicks = 0, turn = 0, held = false, waiting = null, shown = 0, holdSeq = 0, heldLong = false, loggedHold = false, ours = false, enabled = true;
+const shortcutRuns = {};
 const ivar = (obj, key) => obj.call("valueForKey:", key);
 const last = () => pref("three") !== "Nothing" ? 3 : pref("two") !== "Nothing" ? 2 : 1;     // the longest click that means something
 const keyOf = obj => { try { return obj ? ivar(obj, "_buttonArbiter") || ivar(obj, "buttonArbiter") : null; } catch (e) { try { return ivar(obj, "buttonArbiter"); } catch (e2) { return null; } } };
@@ -92,6 +93,36 @@ function haptic() {
     g.call("impactOccurred");
   } catch (e) { log("no haptic: " + e); }
 }
+function asList(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) return raw;
+  try {
+    const n = Number(raw.call("count")), out = [];
+    for (let i = 0; i < n; i++) out.push(raw.call("objectAtIndex:", i));
+    return out;
+  } catch (e) { return []; }
+}
+function looksLikeBundle(text) { return /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(text); }
+function bundleNamed(name) {
+  const C = cls("SBApplicationController");
+  if (!C) { log("no app named " + name); return null; }
+  let list = [];
+  try {
+    const ctl = C.call("sharedInstance");
+    list = asList(ctl.call("allInstalledApplications"));
+    if (!list.length) list = asList(ctl.call("allApplications"));
+  } catch (e) { log("could not look up " + name + ": " + e); return null; }
+  const want = name.toLowerCase(), hits = [];
+  for (const item of list) {
+    let display = "", id = "";
+    try { display = String(item.call("displayName") || "").trim(); id = String(item.call("bundleIdentifier") || "").trim(); } catch (e) {}
+    if (display && id && display.toLowerCase() === want && hits.indexOf(id) < 0) hits.push(id);
+  }
+  if (hits.length === 1) return hits[0];
+  if (!hits.length) log("no app named " + name);
+  else log("more than one app is named " + name);
+  return null;
+}
 function bundleFor(what, slot) {
   if (what === "Camera") return APPLE;
   if (what === "Halide") return HALIDE;
@@ -99,7 +130,9 @@ function bundleFor(what, slot) {
   const choice = pref(slot + "App") || "Halide";
   if (choice === "Custom") {
     const id = String(pref(slot + "Bundle") || "").trim();
-    return id || null;
+    if (!id) return null;
+    if (looksLikeBundle(id)) return id;
+    return bundleNamed(id);
   }
   return APPS[choice] || null;
 }
@@ -156,13 +189,62 @@ let lockHooked = hook("SBLockHardwareButton", "singlePress:", (self, orig, sende
 if (!lockHooked) lockHooked = hook("SBLockHardwareButton", "singlePress", (self, orig) => quitCameraAfterLockPress(orig));
 if (!lockHooked) lockHooked = hook("SBLockHardwareButtonActions", "performSinglePressAction", (self, orig) => quitCameraAfterLockPress(orig));
 if (!lockHooked) log("no lock-button method to watch");
+function shortcutRunning(name) {
+  const run = shortcutRuns[name];
+  if (!run) return false;
+  try { return !!Number(run.call("isRunning")); } catch (e) { return false; }
+}
+function runShortcutInBackground(name) {
+  const Runner = cls("WFWorkflowRunnerClient"), Request = cls("WFWorkflowRunRequest"), Descriptor = cls("WFWorkflowDatabaseRunDescriptor"), Queue = cls("NSOperationQueue");
+  if (!Runner || !Request || !Descriptor || !Queue) return false;
+  const request = Request.call("alloc").call("initWithInput:presentationMode:", null, 1);
+  request.call("setRunSource:", "action-button");
+  const queue = Queue.call("mainQueue").call("underlyingQueue");
+  const descriptor = Descriptor.call("alloc").call("initWithName:", name);
+  const runner = Runner.call("alloc").call("initWithDescriptor:runRequest:delegateQueue:", descriptor, request, queue);
+  runner.call("start");
+  shortcutRuns[name] = runner;
+  return true;
+}
 function runShortcut(slot) {
   const name = String(pref(slot + "Shortcut") || "").trim();
   if (!name) return log("no shortcut name for " + slot);
+  if (shortcutRunning(name)) return log("shortcut " + name + " is still running");
+  try { if (runShortcutInBackground(name)) return; }
+  catch (e) { log("background shortcut: " + e); }
   try {
     const url = cls("NSURL").call("URLWithString:", "shortcuts://run-shortcut?name=" + encodeURIComponent(name));
     app.call("openURL:options:completionHandler:", url, {}, null);
   } catch (e) { log("shortcut: " + e); }
+}
+function screenshot() { app.call("takeScreenshot"); }
+function lockPhone() { app.call("_simulateLockButtonPress"); }
+function playPause() {
+  const media = cls("SBMediaController");
+  if (!media) return log("Play/Pause is not available");
+  media.call("sharedInstance").call("togglePlayPauseForEventSource:", 0);
+}
+function lastApp() {
+  const C = cls("SBMainSwitcherControllerCoordinator");
+  if (!C) return log("Last app is not available");
+  const front = frontBundle();
+  const layouts = asList(C.call("sharedInstance").call("recentAppLayouts"));
+  for (const layout of layouts) {
+    const items = asList(layout.call("allItems"));
+    for (const item of items) {
+      const id = String(item.call("bundleIdentifier") || "");
+      if (id && id !== front) { launchNormally(id); return; }
+    }
+  }
+  log("no last app");
+}
+function controlCenter() {
+  const scene = app.call("activeDisplayWindowScene") || app.call("embeddedDisplayWindowScene");
+  if (!scene) return log("Control Center is not available");
+  const cc = scene.call("controlCenterController");
+  if (!cc) return log("Control Center is not available");
+  if (Number(cc.call("isPresented"))) cc.call("dismissAnimated:", true);
+  else cc.call("presentAnimated:", true);
 }
 // ClipLog listens for com.34306.cliplog.toggle (notify_post). jinsb's post() is that call. The built-in tweak
 // registers CLPanel; the resident script registers JinsbClipLogPanel. Both show() methods close the panel when it
@@ -189,16 +271,27 @@ function openCamera(button, bundle) {
   if (dark) after(0.5, open);
 }
 function performAction(what, button, slot) {
-  if (what === "Action Button") actionButton();
-  else if (what === "Flashlight") flashlight();
-  else if (what === "Silent Mode") silentMode();
-  else if (what === "Shortcut") runShortcut(slot);
-  else if (what === "ClipLog") clipLog();
-  else {
-    const bundle = bundleFor(what, slot);
-    if (what === "Open app" && !bundle) return log("no bundle id for Open app");
-    if (bundle) { if (held) waiting = () => openCamera(button, bundle); else openCamera(button, bundle); }
-  }
+  if (!enabled || what === "Nothing") return;
+  try {
+    if (what === "Action Button") actionButton();
+    else if (what === "Flashlight") flashlight();
+    else if (what === "Silent Mode") silentMode();
+    else if (what === "Shortcut") runShortcut(slot);
+    else if (what === "ClipLog") clipLog();
+    else if (what === "Screenshot") screenshot();
+    else if (what === "Lock") lockPhone();
+    else if (what === "Play/Pause") playPause();
+    else if (what === "Last app") lastApp();
+    else if (what === "Control Center") controlCenter();
+    else {
+      const bundle = bundleFor(what, slot);
+      if (what === "Open app" && !bundle) {
+        if (!String(pref(slot + "Bundle") || "").trim()) log("no bundle id for Open app");
+        return;
+      }
+      if (bundle) { if (held) waiting = () => openCamera(button, bundle); else openCamera(button, bundle); }
+    }
+  } catch (e) { log(what + " failed: " + e); }
 }
 function perform(count, button) { performAction(pref(SLOTS[count - 1]), button, SLOTS[count - 1]); }
 function clicked(button) {
@@ -210,6 +303,7 @@ function clicked(button) {
 const ok = hook("SBCaptureHardwareButton", "_captureButtonGestureRecognizerAction:", (self, orig, recognizer) => {
   const state = Number(recognizer.call("state"));       // 1 pressed, 3 released, 4 cancelled
   orig();
+  if (!enabled) return;
   if (state === 1) {
     held = true;
     heldLong = false;
@@ -227,7 +321,13 @@ const ok = hook("SBCaptureHardwareButton", "_captureButtonGestureRecognizerActio
         performAction(pref("hold"), self, "hold");
       });
     }
-  } else if (state === 3 || state === 4) {
+  } else if (state === 4) {
+    held = false;
+    holdSeq++;
+    waiting = null;
+    ours = false;
+    heldLong = false;
+  } else if (state === 3) {
     held = false;
     holdSeq++;
     const go = waiting; waiting = null;
@@ -237,5 +337,16 @@ const ok = hook("SBCaptureHardwareButton", "_captureButtonGestureRecognizerActio
     clicked(self);
     if (go) after(0.05, go);
   }
+});
+onSwitch(on => {
+  enabled = !!on;
+  if (enabled) return;
+  clicks = 0;
+  turn++;
+  holdSeq++;
+  waiting = null;
+  held = false;
+  heldLong = false;
+  ours = false;
 });
 if (!ok) log("no Camera Control on this iPhone");
